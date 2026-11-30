@@ -1,16 +1,16 @@
 {
-  "version": "0.10.42",
-  "versionCode": 52,
-  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.10.42.apk",
+  "version": "0.10.43",
+  "versionCode": 53,
+  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.10.43.apk",
   "fallbackUrl": "https://sicau-pocket.com/download.html",
-  "size": 50492230,
-  "sha256": "6cbaa5d060d1db98a0f96911bf3c7889c466b760957a83e52e36236b2574d86b",
-  "md5": "5f64e7e1668fd9825da95be77ab6f526",
-  "releasedAt": "2026-11-27",
-  "minimumVersionCode": 51,
+  "size": 51069234,
+  "sha256": "de1aadca4255f84f610401c521c40ed561f6498b02e33acd570724a3e6e576c4",
+  "md5": "572bc85fb311776d1a530b80dde2d790",
+  "releasedAt": "2026-11-30",
+  "minimumVersionCode": 52,
   "notes": [
-    "App 名字统一成「泥龙课表」：App 图标下、桌面小组件画廊、App 内标题、官网文案全部换成新名字，功能没有任何删减",
-    "图标与上架文案（描述、关键词、截图）已经按 App Store 要求备好，iOS 0.10.42 (build 6) 已上传 TestFlight",
-    "安卓 0.10.42（versionCode 52）与 iOS build 6 同步发布，两边版本号对齐"
+    "全新 3D 玻璃图标，桌面图标、今天页左上角、关于页、官网图标一起换新",
+    "桌面小组件刷新修复：App 回到前台即重新同步数据，不再卡在早上的「正在上课」；刷新改为按组件定向触发，减少被系统节流吞掉",
+    "安卓 0.10.43（versionCode 53）与 iOS build 8 同步发布"
   ]
 }
