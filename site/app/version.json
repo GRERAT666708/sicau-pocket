@@ -1,16 +1,16 @@
 {
-  "version": "0.10.43",
-  "versionCode": 53,
-  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.10.43.apk",
+  "version": "0.10.44",
+  "versionCode": 54,
+  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.10.44.apk",
   "fallbackUrl": "https://sicau-pocket.com/download.html",
-  "size": 51069234,
-  "sha256": "de1aadca4255f84f610401c521c40ed561f6498b02e33acd570724a3e6e576c4",
-  "md5": "572bc85fb311776d1a530b80dde2d790",
+  "size": 50492422,
+  "sha256": "989425b86c713b414e8a244b13e21eaa34790e9acbf258575451317dbdbc7bdb",
+  "md5": "68036c42d686585579274db4368fbcd1",
   "releasedAt": "2026-11-30",
-  "minimumVersionCode": 52,
+  "minimumVersionCode": 53,
   "notes": [
-    "全新 3D 玻璃图标，桌面图标、今天页左上角、关于页、官网图标一起换新",
+    "图标保持原来的绿色叶子，与备案材料和 App Store 页面一致（上一版临时更换的 3D 图标已撤回）",
     "桌面小组件刷新修复：App 回到前台即重新同步数据，不再卡在早上的「正在上课」；刷新改为按组件定向触发，减少被系统节流吞掉",
-    "安卓 0.10.43（versionCode 53）与 iOS build 8 同步发布"
+    "安卓 0.10.44（versionCode 54）与 iOS build 9 同步发布"
   ]
 }

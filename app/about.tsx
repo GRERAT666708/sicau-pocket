@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Card, GhostButton, ListRow, SectionTitle } from '@/components/UIKit';
 import { spacing } from '@/constants/theme';
@@ -65,11 +65,18 @@ export default function AboutScreen() {
 
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: 'center', paddingVertical: spacing.lg }}>
-          <Image
-            source={require('../assets/images/icon.png')}
-            style={{ width: 84, height: 84, borderRadius: 20 }}
-            resizeMode="cover"
-          />
+          <View
+            style={{
+              width: 76,
+              height: 76,
+              borderRadius: 24,
+              backgroundColor: t.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="leaf" size={36} color={t.onPrimary} />
+          </View>
           <Text style={{ fontSize: 20, fontWeight: '700', color: t.text, marginTop: 14 }}>泥龙课表</Text>
           <Text style={{ fontSize: 12, color: t.textTertiary, marginTop: 4 }}>{`四川农业大学校园助手 · v${APP_VERSION}`}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
