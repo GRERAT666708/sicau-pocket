@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 
 import { reloadWidgets, widgetGroupPath, writeGroupWidgetJson } from '@/modules/widget-bridge';
@@ -201,8 +201,14 @@ export function startWidgetSync(): () => void {
   };
   void syncWidget(true);
   const unsubscribe = subscribe(schedule);
+  // 从后台回到前台也要重写一次：小组件里的「正在上课 / 下一节」是在写盘时算好的，
+  // 早上的 payload 到晚上还挂着就会显示错的课；App 常驻后台时 startWidgetSync 不会再跑。
+  const appStateSub = AppState.addEventListener('change', (next) => {
+    if (next === 'active') void syncWidget(true);
+  });
   return () => {
     if (timer) clearTimeout(timer);
     unsubscribe();
+    appStateSub.remove();
   };
 }

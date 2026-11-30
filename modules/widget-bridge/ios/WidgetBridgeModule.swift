@@ -28,10 +28,12 @@ public class WidgetBridgeModule: Module {
       return true
     }
 
-    /// 数据变了让 WidgetKit 重画
+    /// 数据变了让 WidgetKit 重画。
+    /// 只刷我们自己的 kind：reloadAllTimelines 会被系统按全局预算节流，
+    /// 反复打开 App 时经常整条被吞掉，按 kind 刷成功率更高。
     Function("reload") {
       if #available(iOS 14.0, *) {
-        WidgetCenter.shared.reloadAllTimelines()
+        WidgetCenter.shared.reloadTimelines(ofKind: "SicauScheduleWidget")
       }
     }
   }

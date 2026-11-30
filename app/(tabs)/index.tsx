@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBackground } from '@/components/AppBackground';
 import { GlassPressable } from '@/components/Glass';
@@ -95,18 +95,11 @@ export default function TodayScreen() {
         <Animated.View style={{ opacity: headerTextFade }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View
-              style={{
-                width: 26,
-                height: 26,
-                borderRadius: 9,
-                backgroundColor: 'rgba(255,255,255,0.22)',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Ionicons name="leaf" size={15} color="#fff" />
-            </View>
+            <Image
+              source={require('../../assets/images/icon.png')}
+              style={{ width: 26, height: 26, borderRadius: 8 }}
+              resizeMode="cover"
+            />
             <Text style={{ color: 'rgba(255,255,255,0.92)', fontSize: 13, fontWeight: '600', letterSpacing: 0.5 }}>
               泥龙课表
             </Text>
