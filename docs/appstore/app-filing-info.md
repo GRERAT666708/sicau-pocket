@@ -21,13 +21,14 @@
 | 平台 | 仅 iOS（**不要**勾 Android） |
 | Bundle ID | `io.github.grerat666708.sicaupocket` |
 | APP 图标 | 1024×1024 PNG，无透明通道 |
-| APP 版本号 | 1.0.0 |
+| APP 版本号 | 0.10.42（与 TestFlight build 7 / 安卓 52 一致） |
 | 功能描述 | 高校课表工具：导入教务系统课表、本地查看周课表、桌面小组件显示当天课程；无账号体系、无社交、无支付 |
 | 服务类型 | 工具类（非经营性） |
 | 是否涉及前置审批 | 否（不属于教育培训、医疗、新闻、出版等） |
 | 服务器 IP | 8.156.40.157（阿里云 ECS） |
 | 域名 | sicau-pocket.com（已备案 -1） |
 | 是否采集个人信息 | 否；课表与设置仅保存在本机 |
+| 是否已上架 | 否（TestFlight 已内测，正式版待备案号后提审） |
 | 上线时间 | 预计 2026 年 12 月 |
 
 ## iOS 特征信息（阿里云备案要填，直接从签名证书取）
@@ -37,13 +38,13 @@
 | Bundle ID | `io.github.grerat666708.sicaupocket` |
 | 证书主体 | `Apple Distribution: ChengYi Wang (HV6N28UTVZ)`，有效期至 2027-11-25 |
 | 证书 SHA-1 指纹 | `7A:77:02:98:8D:B0:2C:FB:98:8D:3C:1D:50:D5:CB:8E:2A:1E:AF:90` |
-| 证书公钥（Base64，DER/SPKI） | `MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvkGKOIMdlOJCSYRAFU/k+RppHy/l7NULxyCT2SjR1aBgFeVz/yH4rZR8p4n9UAzmCXEJN7WGvMA3D2qZcR+IzBWqJhJ6tKdm3GzCIC6SSlQstjVXX2x6egpd4Sc85KpUKw0ViDk1pMTKH2gL/IYZEQg+tiOZusNpjgkmWLgZjhx9EMPQypb4a27b7+R4daKxVsnj+h7QL1/cuwciRdtU1hgY6Ycaq5OHQVOg/ieS/wabDGJs1iwTsZghZphifci3csDngfkNQF/+S8fIDtIXHYRGwGLnoMUAMLSq3Q/fDM8DPAn9XKtEaMaQlrcmJrU/9BPnLUeW2+ffewz0YpG/TQIDAQAB` |
+| 证书公钥（十六进制，阿里云 App 备案要这种；SPKI DER 588 个字符） | `30820122300D06092A864886F70D01010105000382010F003082010A0282010100BE418A38831D94E242498440154FE4F91A691F2FE5ECD50BC72093D928D1D5A06015E573FF21F8AD947CA789FD500CE609710937B586BCC0370F6A99711F88CC15AA26127AB4A766DC6CC2202E924A542CB635575F6C7A7A0A5DE1273CE4AA542B0D15883935A4C4CA1F680BFC861911083EB62399BAC3698E092658B8198E1C7D10C3D0CA96F86B6EDBEFE47875A2B156C9E3FA1ED02F5FDCBB072245DB54D61818E9871AAB93874153A0FE2792FF069B0C626CD62C13B198216698627DC8B772C0E781F90D405FFE4BC7C80ED2171D8446C062E7A0C50030B4AADD0FDF0CCF033C09FD5CAB4468C69096B72626B53FF413E72D4796DBE7DF7B0CF46291BF4D0203010001` |
 
 取值命令（证书或设备丢了也能重取）：
 
 ```bash
 openssl x509 -in .home/asc/dist.pem -noout -subject -enddate -fingerprint -sha1
-openssl x509 -in .home/asc/dist.pem -pubkey -noout | openssl pkey -pubin -outform DER | base64
+openssl x509 -in .home/asc/dist.pem -pubkey -noout | openssl pkey -pubin -outform DER | xxd -p -c 4096 | tr -d '\n' | tr a-f A-F
 ```
 
 > 提醒：证书续签/换证书后 SHA-1 与公钥都会变，必须做「变更备案」，否则备案信息与安装包签名对不上。
@@ -101,3 +102,38 @@ openssl x509 -in .home/asc/dist.pem -pubkey -noout | openssl pkey -pubin -outfor
 - 功能描述里出现「官方」「学校指定」等表述
 - 承诺书未手签或图片模糊
 - 服务器 IP 与域名解析不一致（备案时 IP 要与站点实际 IP 对得上）
+
+
+## 操作步骤（阿里云控制台，照顺序点）
+
+1. 浏览器打开 `beian.aliyun.com`，登录**与网站备案同一个阿里云账号**；顶部「我的备案」里应已有主体（个人）和网站 `蜀ICP备2026071533号-1`。
+2. 先确认有「备案服务码」：ECS 控制台 → 实例 → 目标实例「更多」→「备案服务码」。要求：包年包月且剩余时长 ≥ 3 个月、有公网 IP、该实例没被别的账号用过；每台 ECS 最多 5 个码。没有就先申请（即时下发）。
+3. 备案控制台 →「新增备案」→ 选 **APP 备案**（不是网站备案）→ 选刚才那个服务码（会带出 ECS 与 IP）。
+4. 主体信息：自动带出，核对身份证号、手机号、邮箱（管局短信发这个手机号）。
+5. APP 信息：按上表填。**内容分类选「工具 / 效率」**，别选「教育 / 培训」（选教育要教育部前置审批，个人办不下来）；平台**只勾 iOS**；图标用 `docs/appstore/icon-1024.png`；版本号写 0.10.42。
+6. iOS 特征信息：Bundle ID + 证书 SHA-1 + 公钥（见上一节表格，直接复制）。
+7. 接入信息：服务器 IP `8.156.40.157`、域名 `sicau-pocket.com`、是否用 CDN 选「否」。
+8. 负责人核验：用手机阿里云 App 扫脸；部分省份还要打印承诺书签字拍照上传。
+9. 提交 → 阿里云初审 1–2 个工作日（可能接到 95187 电话核实，别漏接）。
+10. 初审通过当天会收到工信部 `12381` 短信，**24 小时内**按短信链接在 `beian.miit.gov.cn` 完成短信核验，超时本次作废要重来。
+11. 四川省通信管理局审核 1–20 个工作日（一般 7–15 天），通过后下号，形如 `蜀ICP备2026071533号-2A`（APP 备案号后缀带 A）。
+12. 拿到号后 30 日内在 `beian.mps.gov.cn` 做公安联网备案（新增「APP」类型；网站那个 `川公网安备51010702045039号` 不能代替 App）。
+13. 把号发给我：我用 ASC API 填「App 信息 → 中国大陆 → ICP 备案号」，并把备案号加进 App「关于」页（工信部要求 App 内展示），然后提交 App Store 审核。
+
+## 需要准备的材料
+
+- 身份证正反面照片（与网站备案同一人）
+- 手持身份证照片（阿里云按省份要求，四川个人备案一般要）
+- 承诺书（阿里云生成模板 → 打印签字 → 拍照上传）
+- 域名证书（`sicau-pocket.com` 在阿里云的话可自动带出）
+- App 图标 1024×1024 无透明（`docs/appstore/icon-1024.png`）
+- App 功能截图 2–3 张（`docs/appstore/screenshots/6.9-inch/`）
+- ECS 实例的备案服务码
+
+## 常见退回原因（提前避开）
+
+- 内容分类选了「教育」→ 要求教育部《教育移动互联网应用程序备案》证明。
+- APP 名称/图标与商店包不一致；名字里带「四川农业大学」会被当成校方官方应用要授权。
+- 特征信息（Bundle ID / SHA-1 / 公钥）填错或与安装包不符 —— 换证书后必须做变更备案。
+- 功能描述写成「教务系统官方客户端」→ 改成「本地课表工具，数据由用户自行导入」。
+- 备案主体与网站备案主体不是同一人。
