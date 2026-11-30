@@ -46,3 +46,7 @@
 剪辑用法：横幅从 `y = -320` 滑到 `y = 36`，约 0.35s `ease-out`，同时 `scale 0.96 → 1`；停留 2.5s；再用 0.25s 滑出。桌面底图保持静态即可（小组件本来不刷新）。
 
 说明：这是 UI 合成，不是真实截屏；文案里「还有 68 分钟上课」按 15:12 与 16:20 第一节课算的，换时间要一起改。
+
+## 片尾图标（2026-11-30 晚）
+
+片尾卡片与 App 图标已换成用户提供的 3D 玻璃图标（`docs/appstore/icon-1024.png`、`assets/images/icon.png`、`site/assets/img/icon.png` 三处同源）。原图标取自 `~/Downloads/IMG_3080.JPG`（2048²），居中裁 94% 后缩到 1024。安卓自适应图标的分层文件（`android-icon-foreground/background.png`）暂未跟随更换。
