@@ -1,16 +1,14 @@
 {
-  "version": "0.10.45",
-  "versionCode": 55,
-  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.10.45.apk",
+  "version": "0.10.46",
+  "versionCode": 56,
+  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.10.46.apk",
   "fallbackUrl": "https://sicau-pocket.com/download.html",
-  "size": 50715058,
-  "sha256": "b0ccc99b1cb9c59804cb866fbc11cd153ea790daa0c6c843dfe0e3a2a79991fa",
-  "md5": "8914a6cd747eb24589bf7001c7fae51c",
+  "size": 50715302,
+  "sha256": "4b304d1db68818a760ddd0f56be6c949fae401ba705d6bf97b7f2d3e8a48ca58",
+  "md5": "c7b86771b4dc379dc06e9a7cf350cba4",
   "releasedAt": "2026-11-30",
-  "minimumVersionCode": 54,
+  "minimumVersionCode": 55,
   "notes": [
-    "图标改为与 APP 备案材料一致的那版（浅绿卡片 + 校门/麦穗），今天页左上角、关于页、官网图标同步",
-    "桌面小组件刷新修复：App 回到前台即重新同步数据，不再卡在早上的「正在上课」；刷新改为按组件定向触发",
-    "安卓 0.10.45（versionCode 55）与 iOS build 10 同步发布"
+    "关于页显示 APP 备案号（蜀ICP备2026071533号-2A）；图标与备案一致；桌面小组件回前台即刷新。"
   ]
 }

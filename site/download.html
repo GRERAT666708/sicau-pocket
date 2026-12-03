@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://sicau-pocket.com/download.html">
 <meta name="theme-color" content="#176b47">
 <link rel="icon" href="/assets/img/icon.png?v=20261130">
-<link rel="stylesheet" href="/assets/css/style.css?v=20261127">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261203">
 </head>
 <body>
 
@@ -17,22 +17,37 @@
     <a class="brand" href="/"><img src="/assets/img/icon.png?v=20261130" alt=""><span>青禾小站</span></a>
     <nav class="nav-links">
       <a href="/#features">功能</a>
+      <a href="/#screens">截图</a>
       <a href="/faq.html">常见问题</a>
       <a href="/privacy.html">隐私政策</a>
-      <a class="nav-cta" href="/download.html">下载 Android 版</a>
+      <a class="nav-cta" href="/download.html" aria-current="page">下载 Android 版</a>
     </nav>
   </div>
 </header>
 
 <main class="wrap doc">
   <h1>下载 Android 版</h1>
-  <p class="updated">当前版本 <span data-app-version>v0.10.45</span> · arm64 · <span data-app-size>约 47 MB</span> · 适配 Android 8.0 及以上</p>
+  <p class="updated">当前版本 <span data-app-version>v0.10.46</span> · arm64 · <span data-app-size>约 47 MB</span> · 适配 Android 8.0 及以上</p>
+
+  <nav class="toc" aria-label="本页导航">
+    <a href="#steps">安装步骤</a>
+    <a href="#changelog">本次更新</a>
+    <a href="#update">历史版本</a>
+    <a href="#verify">安装包核对</a>
+    <a href="#ios-dl">iOS 内测</a>
+  </nav>
 
   <div class="card dl-card">
-    <img src="/assets/img/icon.png?v=20261130" alt="青禾小站图标">
+    <img class="dl-card-icon" src="/assets/img/icon.png?v=20261130" alt="青禾小站图标">
     <div>
-      <h3 style="margin:0 0 6px">泥龙课表 · 校园助手（App）</h3>
-      <p class="muted" style="margin:0 0 16px">免费、无广告、无需注册；课表与专注记录只存在你的手机上。</p>
+      <h3 class="dl-card-title">泥龙课表 · 校园助手（App）</h3>
+      <p class="dl-card-desc">免费、无广告、无需注册；课表与专注记录只存在你的手机上。</p>
+      <div class="dl-specs">
+        <span data-app-version>v0.10.46</span>
+        <span>arm64 APK</span>
+        <span data-app-size>约 47 MB</span>
+        <span>Android 8.0+</span>
+      </div>
       <div class="cta-row">
         <a class="btn btn-primary" id="hero-dl" data-dl href="/apk/sicau-pocket-latest.apk" download>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
@@ -40,7 +55,7 @@
         </a>
         <a class="btn btn-ghost" href="https://github.com/GRERAT666708/sicau-pocket/releases" rel="noopener" target="_blank">历史版本（GitHub）</a>
       </div>
-      <p class="meta-line" id="dl-tip" hidden>已开始下载。装好后第一次打开会提示你导入教务课表。</p>
+      <p class="status-tip" id="dl-tip" hidden>已开始下载。装好后第一次打开会提示你导入教务课表。</p>
       <p class="ios-hint" id="ios-hint" hidden>你似乎在用 iPhone / iPad。iOS 版已上 TestFlight 内测，<a href="#ios-dl">往下看怎么装</a>。</p>
       <p class="meta-line" id="android-hint" hidden>检测到你在用 Android，直接点上面的按钮即可。</p>
     </div>
@@ -54,11 +69,12 @@
     <li>到课表页点顶部提示条的「去导入」，选「打开教务网并导入」，登录后进到课表页点底部「导入这个页面」，示例课表就被替换成你自己的了。</li>
   </ol>
 
-  <h2 id="changelog">本次更新（v0.10.45）</h2>
-    <ul class="steps">
+  <h2 id="changelog">本次更新（<span data-app-version>v0.10.46</span>）</h2>
+  <ul class="changelog-list">
+    <li><strong>关于页显示 APP 备案号</strong>：「我的 → 关于」现在同时列出 APP 备案 <code>蜀ICP备2026071533号-2A</code> 和网站备案 <code>蜀ICP备2026071533号-1</code>，点一下可到工信部备案系统核验</li>
     <li><strong>图标和备案那版对齐</strong>：换成浅绿卡片 + 校门/麦穗那张（备案材料、App Store 页面用同一个文件），今天页左上角与关于页也一起换</li>
     <li><strong>小组件刷新修好了</strong>：App 从后台回到前台会立刻重写一次数据，不再出现「上完课了还写着正在上课」；刷新也从「全量刷」改成只刷自己这个组件，少被系统节流</li>
-    <li>安卓 0.10.45（versionCode 55）与 iOS build 10 同步发布，iOS 继续走 TestFlight</li>
+    <li>安卓 0.10.46（versionCode 56）与 iOS build 11 同步发布，iOS 版已提交 App Store 审核</li>
   </ul>
 
   <div class="note">
@@ -66,49 +82,54 @@
   </div>
 
   <h2 id="update">更新说明</h2>
+  <div class="table-wrap">
   <table>
     <thead><tr><th>版本</th><th>改动</th></tr></thead>
     <tbody>
-      <tr><td>v0.10.45</td><td>图标换成与备案一致的版本（浅绿卡片 + 校门/麦穗），今天页与关于页同步；桌面小组件刷新修复（回前台即重同步、按 kind 定向刷新）；安卓 55 / iOS build 10。</td></tr>
-      <tr><td>v0.10.42</td><td>改名「泥龙课表」（App 名、小组件画廊、官网文案统一）；补齐 App Store 上架图标/文案/截图；安卓 52 / iOS build 6。</td></tr>
-      <tr><td>v0.10.41</td><td>教务网导入漏课修复（同格两门课 / 分页续表 / 单双周标记，不再把课程信息表当课程）；课表「今天」隔夜自动刷新；iOS 小组件跨天换天与三种空态区分；iOS 出包加小组件图片尺寸体检；安卓 51 / iOS build 5。</td></tr>
-      <tr><td>v0.10.40</td><td>iOS 版上 TestFlight（桌面小组件 + 底部液态玻璃 TabBar）；修复浅色模式卡片灰斑；关于页与更新入口支持 iOS；站点补充 TestFlight 安装说明；iOS 小组件桌面不显示的修复（build 4：图片归档上限 + App Group 原生写）；小组件跨天自动换天、数据版本与空态区分。</td></tr>
-      <tr><td>v0.10.39</td><td>首页头部改为视差滚动 + 绿色渐隐到透明（去掉硬接缝）；修复深色模式按下服务卡时的白色圆斑；合并 v0.10.29–v0.10.38 的全部调整。</td></tr>
-      <tr><td>v0.10.28</td><td>交互动效（tab 弹簧滑块、页面元素逐条淡入、翻周横移）；课表格子加高、字号放大；底部滑块居中修正。一次性合并 v0.10.24–v0.10.27 的所有改动。</td></tr>
-      <tr><td>v0.10.22</td><td>课表可以「分享成 .ics」：发到微信 / QQ / 邮箱，对方（或你在鸿蒙那侧）点开就能加进自己的日历；每次更新后第一次打开会弹一张小卡片，告诉你这次改了什么，看过一次就不再打扰。</td></tr>
-      <tr><td>v0.10.21</td><td>设置里新增「导出到系统日历（.ics）」：把整学期课表连周次/单双周一起导进手机自带日历，之后桌面日历卡片、负一屏日程、上课提醒都能用——鸿蒙（卓易通）用户靠这个替代安卓小组件。</td></tr>
-      <tr><td>v0.10.20</td><td>下载安装包后先校验 MD5，对不上就不让你装；四个主页面和五个服务页第一次进入会有一张简要引导卡（设置里「恢复初始状态」可以重看）。</td></tr>
-      <tr><td>v0.10.19</td><td>隐私说明写明版本检查会联网取一份 version.json（不带标识）；设置里新增「自动检查更新」开关。</td></tr>
-      <tr><td>v0.10.17</td><td>课表「截图导入」：选一张教务网整周课表截图，本机离线识别生成课表；修复同课不同教室互相覆盖；桌面小组件最多显示当天 6 门课。</td></tr>
-      <tr><td>v0.10.15</td><td>课表每个课程块显示课名 / 教室 / 老师三行；整周仍一屏看完（合并了原 v0.10.14 的教室改动）。</td></tr>
-      <tr><td>v0.10.13</td><td>默认开学日期改为 2026-09-07；学期管理与历史课表备份；空闲教室重构。</td></tr>
-      <tr><td>v0.10.9</td><td>电费余额上主页、宿舍房间记忆、可重新选宿舍；课表支持一屏一周。</td></tr>
-      <tr><td>v0.10.2</td><td>校历、成绩查询导入、桌面小组件（4×2 / 2×2）。</td></tr>
+      <tr><td class="ver-col">v0.10.46</td><td>关于页加上 APP 备案号（蜀ICP备2026071533号-2A，与网站备案 -1 分两行展示、可点去核验）；安卓 56 / iOS build 11，iOS 提审 App Store。</td></tr>
+      <tr><td class="ver-col">v0.10.45</td><td>图标换成与备案一致的版本（浅绿卡片 + 校门/麦穗），今天页与关于页同步；桌面小组件刷新修复（回前台即重同步、按 kind 定向刷新）；安卓 55 / iOS build 10。</td></tr>
+      <tr><td class="ver-col">v0.10.42</td><td>改名「泥龙课表」（App 名、小组件画廊、官网文案统一）；补齐 App Store 上架图标/文案/截图；安卓 52 / iOS build 6。</td></tr>
+      <tr><td class="ver-col">v0.10.41</td><td>教务网导入漏课修复（同格两门课 / 分页续表 / 单双周标记，不再把课程信息表当课程）；课表「今天」隔夜自动刷新；iOS 小组件跨天换天与三种空态区分；iOS 出包加小组件图片尺寸体检；安卓 51 / iOS build 5。</td></tr>
+      <tr><td class="ver-col">v0.10.40</td><td>iOS 版上 TestFlight（桌面小组件 + 底部液态玻璃 TabBar）；修复浅色模式卡片灰斑；关于页与更新入口支持 iOS；站点补充 TestFlight 安装说明；iOS 小组件桌面不显示的修复（build 4：图片归档上限 + App Group 原生写）；小组件跨天自动换天、数据版本与空态区分。</td></tr>
+      <tr><td class="ver-col">v0.10.39</td><td>首页头部改为视差滚动 + 绿色渐隐到透明（去掉硬接缝）；修复深色模式按下服务卡时的白色圆斑；合并 v0.10.29–v0.10.38 的全部调整。</td></tr>
+      <tr><td class="ver-col">v0.10.28</td><td>交互动效（tab 弹簧滑块、页面元素逐条淡入、翻周横移）；课表格子加高、字号放大；底部滑块居中修正。一次性合并 v0.10.24–v0.10.27 的所有改动。</td></tr>
+      <tr><td class="ver-col">v0.10.22</td><td>课表可以「分享成 .ics」：发到微信 / QQ / 邮箱，对方（或你在鸿蒙那侧）点开就能加进自己的日历；每次更新后第一次打开会弹一张小卡片，告诉你这次改了什么，看过一次就不再打扰。</td></tr>
+      <tr><td class="ver-col">v0.10.21</td><td>设置里新增「导出到系统日历（.ics）」：把整学期课表连周次/单双周一起导进手机自带日历，之后桌面日历卡片、负一屏日程、上课提醒都能用——鸿蒙（卓易通）用户靠这个替代安卓小组件。</td></tr>
+      <tr><td class="ver-col">v0.10.20</td><td>下载安装包后先校验 MD5，对不上就不让你装；四个主页面和五个服务页第一次进入会有一张简要引导卡（设置里「恢复初始状态」可以重看）。</td></tr>
+      <tr><td class="ver-col">v0.10.19</td><td>隐私说明写明版本检查会联网取一份 version.json（不带标识）；设置里新增「自动检查更新」开关。</td></tr>
+      <tr><td class="ver-col">v0.10.17</td><td>课表「截图导入」：选一张教务网整周课表截图，本机离线识别生成课表；修复同课不同教室互相覆盖；桌面小组件最多显示当天 6 门课。</td></tr>
+      <tr><td class="ver-col">v0.10.15</td><td>课表每个课程块显示课名 / 教室 / 老师三行；整周仍一屏看完（合并了原 v0.10.14 的教室改动）。</td></tr>
+      <tr><td class="ver-col">v0.10.13</td><td>默认开学日期改为 2026-09-07；学期管理与历史课表备份；空闲教室重构。</td></tr>
+      <tr><td class="ver-col">v0.10.9</td><td>电费余额上主页、宿舍房间记忆、可重新选宿舍；课表支持一屏一周。</td></tr>
+      <tr><td class="ver-col">v0.10.2</td><td>校历、成绩查询导入、桌面小组件（4×2 / 2×2）。</td></tr>
     </tbody>
   </table>
+  </div>
 
   <h2 id="verify">安装包核对</h2>
   <p>如果你在意来源，可以在手机上用任意文件管理器查看 APK 的签名信息，或对照 GitHub 上的源码自行构建：<a href="https://github.com/GRERAT666708/sicau-pocket" rel="noopener" target="_blank">GRERAT666708/sicau-pocket</a>。包名为 <code>io.github.grerat666708.sicaupocket</code>。</p>
 
   <h2 id="ios-dl">iOS 版本（TestFlight 内测）</h2>
-  <p class="muted">iOS 版和安卓版是同一套代码（Expo + React Native），界面、课表、专注记录完全一致，数据同样只存在手机上。目前通过 TestFlight 分发，正式上架 App Store 需要等审核。</p>
-  <ol class="steps">
-    <li>先装 TestFlight：在 App Store 搜「TestFlight」（Apple 官方出品，免费）并安装。</li>
-    <li>拿到邀请：TestFlight 是邀请制的，把 Apple ID 邮箱发给 <a href="mailto:wcy77416160@outlook.com">wcy77416160@outlook.com</a>，或等群里发的公开邀请链接，点开后选「接受」。</li>
-    <li>装 App：在 TestFlight 里点「泥龙课表」→ 安装，装完直接打开就能用。</li>
-    <li>后续更新：以后有新版本，TestFlight 会推送提醒，点一下就能更新，不用重新找安装包。</li>
-  </ol>
-  <p class="muted">注意：每个 TestFlight 构建只有 <strong>90 天</strong>有效期，过期后我会重新上传一版，你在 TestFlight 里更新即可；测试期间数据仍保存在本机，卸载才会清空。</p>
+  <div class="ios-card">
+    <p class="muted">iOS 版和安卓版是同一套代码（Expo + React Native），界面、课表、专注记录完全一致，数据同样只存在手机上。目前通过 TestFlight 分发，正式上架 App Store 需要等审核。</p>
+    <ol class="steps">
+      <li>先装 TestFlight：在 App Store 搜「TestFlight」（Apple 官方出品，免费）并安装。</li>
+      <li>拿到邀请：TestFlight 是邀请制的，把 Apple ID 邮箱发给 <a href="mailto:wcy77416160@outlook.com">wcy77416160@outlook.com</a>，或等群里发的公开邀请链接，点开后选「接受」。</li>
+      <li>装 App：在 TestFlight 里点「泥龙课表」→ 安装，装完直接打开就能用。</li>
+      <li>后续更新：以后有新版本，TestFlight 会推送提醒，点一下就能更新，不用重新找安装包。</li>
+    </ol>
+    <p class="muted mt-l">注意：每个 TestFlight 构建只有 <strong>90 天</strong>有效期，过期后我会重新上传一版，你在 TestFlight 里更新即可；测试期间数据仍保存在本机，卸载才会清空。</p>
+  </div>
 </main>
 
 <footer>
   <div class="wrap">
     <div class="foot-grid">
-      <div class="foot-col" style="min-width:220px">
-        <a class="brand" href="/" style="margin-bottom:8px"><img src="/assets/img/icon.png?v=20261130" alt=""><span>青禾小站</span></a>
-        <p class="muted" style="font-size:13.5px">川农校园工具<br>个人学习作品，非官方应用</p>
+      <div class="foot-col foot-brand">
+        <a class="brand" href="/"><img src="/assets/img/icon.png?v=20261130" alt=""><span>青禾小站</span></a>
+        <p class="muted">川农校园工具<br>个人学习作品，非官方应用</p>
       </div>
-      <div class="foot-col"><h4>下载</h4><a href="/download.html">Android 版（APK）</a><a href="/apk/sicau-pocket-latest.apk" download>直接下载最新版</a></div>
+      <div class="foot-col"><h4>下载</h4><a href="/download.html">Android 版（APK）</a><a href="/apk/sicau-pocket-latest.apk" download>直接下载最新版</a><a href="/download.html#ios-dl">iOS 版（TestFlight）</a></div>
       <div class="foot-col"><h4>条款</h4><a href="/privacy.html">隐私政策</a><a href="/terms.html">用户协议</a><a href="/faq.html">常见问题</a></div>
       <div class="foot-col"><h4>联系</h4><a href="mailto:wcy77416160@outlook.com">wcy77416160@outlook.com</a><a href="https://github.com/GRERAT666708/sicau-pocket" rel="noopener" target="_blank">GitHub 开源仓库</a></div>
     </div>

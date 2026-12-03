@@ -16,7 +16,7 @@
 <meta name="theme-color" content="#176b47">
 <link rel="icon" href="/assets/img/icon.png?v=20261130">
 <link rel="apple-touch-icon" href="/assets/img/icon.png?v=20261130">
-<link rel="stylesheet" href="/assets/css/style.css?v=20261127">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261203">
 </head>
 <body>
 
@@ -36,7 +36,7 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <span class="pill">校园助手 · <span data-app-version>v0.10.45</span></span>
+      <span class="pill">校园助手 · <span data-app-version>v0.10.46</span></span>
       <h1>查课表、算空闲、记专注，<br><em>一个 App 就够了</em></h1>
       <p class="lead">这个站介绍的 App 叫「泥龙课表」。它把每天都用得到的几件事收进一个安静的界面里：一周课表摊在一屏里、左右滑两下就看全，抬头知道现在上什么课、找间空教室自习、期末顺手查个成绩。数据只存在你自己的手机上。</p>
       <div class="cta-row">
@@ -47,16 +47,18 @@
         <a class="btn btn-ghost" href="/#screens">先看看长什么样</a>
       </div>
       <div class="meta-line">
-        <span><b data-app-version>v0.10.45</b> · arm64 · <span data-app-size>约 47 MB</span></span>
+        <span><b data-app-version>v0.10.46</b> · arm64 · <span data-app-size>约 47 MB</span></span>
         <span>Android 8.0 及以上</span>
         <span>免费 · 无广告 · 无需注册</span>
       </div>
-      <p class="meta-line" id="dl-tip" hidden>已开始下载。装好后第一次打开会问你要不要导入教务课表。</p>
+      <p class="status-tip" id="dl-tip" hidden>已开始下载。装好后第一次打开会问你要不要导入教务课表。</p>
       <p class="ios-hint" id="ios-hint" hidden>检测到你在用 iPhone / iPad：iOS 版已上 TestFlight 内测，<a href="/download.html#ios-dl">看这里怎么装</a>。</p>
       <p class="meta-line" id="android-hint" hidden>检测到你在用 Android，直接点上面的按钮下载 APK 即可。</p>
     </div>
     <div class="hero-shot">
-      <img src="/assets/img/shot-schedule.png?v=20261121" alt="泥龙课表课表页：一周摊在一屏，显示课名、教室和老师，左右滑动看全周">
+      <div class="hero-shot-frame">
+        <img src="/assets/img/shot-schedule.png?v=20261121" alt="泥龙课表课表页：一周摊在一屏，显示课名、教室和老师，左右滑动看全周">
+      </div>
     </div>
   </div>
 </section>
@@ -117,7 +119,7 @@
   </div>
 </section>
 
-<section id="screens">
+<section id="screens" class="section-band">
   <div class="wrap">
     <div class="section-head">
       <h2>界面</h2>
@@ -148,17 +150,17 @@
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 13 4 4L19 7"/></svg><span>教务与一卡通的密码不在 App 里输入，直接在学校的网页里登录</span></li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 13 4 4L19 7"/></svg><span>课表、专注记录、绑定信息只写在本机 AsyncStorage，卸载即清空</span></li>
         </ul>
-        <p class="mt-l"><a class="btn btn-ghost" href="/privacy.html">阅读完整隐私政策</a></p>
+        <p class="card-foot"><a class="btn btn-ghost" href="/privacy.html">阅读完整隐私政策</a></p>
       </div>
       <div class="card">
-        <h3 style="margin-top:0">什么时候会联网</h3>
-        <table style="width:100%;border-collapse:collapse;font-size:14.5px">
-          <tr><td style="padding:8px 0;color:var(--ink-500);white-space:nowrap">教务系统</td><td style="padding:8px 0"><code>jiaowu.sicau.edu.cn</code></td></tr>
-          <tr><td style="padding:8px 0;color:var(--ink-500)">校园 VPN</td><td style="padding:8px 0"><code>webvpn.sicau.edu.cn</code></td></tr>
-          <tr><td style="padding:8px 0;color:var(--ink-500)">一卡通</td><td style="padding:8px 0"><code>yktwechat.sicau.edu.cn</code></td></tr>
-          <tr><td style="padding:8px 0;color:var(--ink-500)">版本检查</td><td style="padding:8px 0"><code>sicau-pocket.com</code></td></tr>
+        <h3 class="card-title">什么时候会联网</h3>
+        <table class="net-table">
+          <tr><td>教务系统</td><td><code>jiaowu.sicau.edu.cn</code></td></tr>
+          <tr><td>校园 VPN</td><td><code>webvpn.sicau.edu.cn</code></td></tr>
+          <tr><td>一卡通</td><td><code>yktwechat.sicau.edu.cn</code></td></tr>
+          <tr><td>版本检查</td><td><code>sicau-pocket.com</code></td></tr>
         </table>
-        <p style="margin-top:10px">就这四类请求。前三条直连四川农业大学自己的系统；第四条是本项目的纯静态站点，只取一份版本号文件（<code>app/version.json</code>），请求里不带设备号、不带账号、不带任何标识，只用来提示有没有新版本。</p>
+        <p>就这四类请求。前三条直连四川农业大学自己的系统；第四条是本项目的纯静态站点，只取一份版本号文件（<code>app/version.json</code>），请求里不带设备号、不带账号、不带任何标识，只用来提示有没有新版本。</p>
         <p>版本检查可以在「设置 → 自动检查更新」关掉，关掉后只有你自己点「检查更新」时才会联网；取不到也不影响任何功能。所有请求都不经过我们自己的中转服务器。</p>
       </div>
     </div>
@@ -185,9 +187,9 @@
 <footer>
   <div class="wrap">
     <div class="foot-grid">
-      <div class="foot-col" style="min-width:220px">
-        <a class="brand" href="/" style="margin-bottom:8px"><img src="/assets/img/icon.png?v=20261130" alt=""><span>青禾小站</span></a>
-        <p class="muted" style="font-size:13.5px">川农校园工具<br>个人学习作品，非官方应用</p>
+      <div class="foot-col foot-brand">
+        <a class="brand" href="/"><img src="/assets/img/icon.png?v=20261130" alt=""><span>青禾小站</span></a>
+        <p class="muted">川农校园工具<br>个人学习作品，非官方应用</p>
       </div>
       <div class="foot-col">
         <h4>下载</h4>

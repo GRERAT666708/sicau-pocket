@@ -193,9 +193,16 @@ export default function AboutScreen() {
           <Card style={{ paddingVertical: 2, paddingHorizontal: 16 }}>
             <ListRow
               icon="document-text-outline"
-              title="蜀ICP备2026071533号-1"
-              subtitle="网站备案 · 点这里到工信部备案系统核验"
+              title="蜀ICP备2026071533号-2A"
+              subtitle="APP 备案 · 点这里到工信部备案系统核验"
               onPress={() => Linking.openURL('https://beian.miit.gov.cn/').catch(() => {})}
+            />
+            <View style={{ height: 1, backgroundColor: t.border }} />
+            <ListRow
+              icon="globe-outline"
+              title="蜀ICP备2026071533号-1"
+              subtitle="网站备案 · 泥龙课表官网"
+              onPress={() => Linking.openURL('https://sicau-pocket.com').catch(() => {})}
             />
           </Card>
         </View>
