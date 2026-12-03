@@ -36,6 +36,8 @@
           if (!r.ok) return;
           links.forEach(function (el) {
             el.setAttribute('href', url);
+            // 显式给文件名，个别下载器会拿 URL 尾段糊成 latest
+            el.setAttribute('download', 'sicau-pocket-' + v.version + '.apk');
           });
         })
         .catch(function () { /* 探测失败就保持 latest */ });

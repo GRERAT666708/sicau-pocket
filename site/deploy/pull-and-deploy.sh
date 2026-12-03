@@ -115,6 +115,11 @@ else
   if [[ "$ok" == "1" ]]; then
     echo "  ✓ APK $(du -h "$APK" | cut -f1)"
   else
+    # 宁可 404 也不能拿旧包冒充新版本：版本号对不上就把 latest 挪走
+    if [[ -s "$APK" && -n "$WANT_MD5" && "$(md5sum "$APK" | cut -d' ' -f1)" != "$WANT_MD5" ]]; then
+      mv -f "$APK" "$APK.stale"
+      echo "  ! 服务器上原有的 latest.apk 是旧包（md5 与 v$VERSION 不符），已改名 .stale，避免下载到旧版本" >&2
+    fi
     echo "  ! APK 没下下来（下载页会 404，其它页面正常）" >&2
     echo "    可以稍后在本机执行：scp 本地包 root@<IP>:$DIR/apk/sicau-pocket-latest.apk" >&2
   fi
