@@ -2,7 +2,7 @@
   "expo": {
     "name": "泥龙课表",
     "slug": "sicau-pocket",
-    "version": "0.10.47",
+    "version": "0.11.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "sicau-pocket",
@@ -15,7 +15,7 @@
         "CFBundleDisplayName": "泥龙课表",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "13",
+      "buildNumber": "14",
       "appleTeamId": "HV6N28UTVZ",
       "entitlements": {
         "com.apple.security.application-groups": [
@@ -33,7 +33,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "versionCode": 57,
+      "versionCode": 58,
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ]

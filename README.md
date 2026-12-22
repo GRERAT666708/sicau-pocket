@@ -4,22 +4,39 @@
 
 # 泥龙课表 · SICAU Pocket
 
-为四川农业大学（SICAU）同学打造的轻量校园助手，使用 **Expo + React Native + TypeScript** 构建，支持 **iOS / Android**。
+为四川农业大学（SICAU）同学打造的轻量校园助手，使用 **Expo + React Native + TypeScript** 构建，**iOS / Android / Web 三端同源**。
 
-![Version](https://img.shields.io/badge/version-v0.10.47-2E8B6E?style=flat-square)
-![Platform](https://img.shields.io/badge/platform-iOS%20%7C%20Android-2E8B6E?style=flat-square)
+![Version](https://img.shields.io/badge/version-v0.11.0-2E8B6E?style=flat-square)
+![Platform](https://img.shields.io/badge/platform-iOS%20%7C%20Android%20%7C%20Web-2E8B6E?style=flat-square)
 ![Expo](https://img.shields.io/badge/Expo-SDK%2058-226D56?style=flat-square)
+![Zero Server](https://img.shields.io/badge/server-zero%20backend-2E8B6E?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-647972?style=flat-square)
 
-[官网](https://sicau-pocket.com/) · [下载页](https://sicau-pocket.com/download.html) · [GitHub Releases](https://github.com/GRERAT666708/sicau-pocket/releases/latest) · [隐私政策](https://sicau-pocket.com/privacy.html)
+[官网](https://sicau-pocket.com/) · [下载页](https://sicau-pocket.com/download.html) · [GitHub Releases](https://github.com/GRERAT666708/sicau-pocket/releases/latest) · [隐私政策](https://sicau-pocket.com/privacy.html) · [致谢](#致谢)
 
 </div>
 
 ---
 
+## 为什么选择泥龙课表？（核心优势对比）
+
+市面上不少校园课表应用依赖云端中转、只覆盖单一平台，或者把考试安排和课表割裂开。泥龙课表在架构和体验上坚持「**本地优先、三端同源、全链路打通**」：
+
+| 维度 | 泥龙课表 · SICAU Pocket | 常见校园课表工具 |
+| --- | --- | --- |
+| **跨端覆盖** | **iOS + Android + Web 同源构建**，同时提供原生 WidgetKit 与 Android `AppWidgetProvider` 桌面小组件 | 多为单一平台，或缺少原生桌面小组件 |
+| **隐私与安全** | **零自有服务器 / 无中转 / 无统计埋点**；统一认证直连学校 `webvpn.sicau.edu.cn` / `auth.sicau.edu.cn`，会话 Cookie 加密存入 Keychain / Keystore，**默认不保存密码** | 常依赖开发者服务器代转请求或要求注册云端账号 |
+| **导入容错率** | **三模统一认证（账号密码 / 短信 / 微信扫码）+ 内置浏览器导入 + 免登录离线截图 OCR** 三路兜底，接口微调也能照常导出课表 | 多为单一登录通道，教务改版或验证码异常即无法使用 |
+| **考试全链路融合** | 自动扩展 **第 19/20+ 考试周**、课表网格红卡直显、桌面小组件红标与**小时级倒计时**、**1 天 / 1 小时双重本地提醒**、`.ics` 日历导出自带 `VALARM` | 多为孤立列表，不联动课表、小组件与系统日历 |
+| **成绩与数据稳健性** | 串行队列隔离 ASP 会话状态、双源考试确认、**部分失败保护（绝不覆写旧数据）**、有效学分与初修必修 / 综合双排名，并自动补全姓名 / 专业 / 校区 | 容易因网络抖动覆盖历史数据，或缺少排名与容错保护 |
+| **排错与维护** | 内置**本地脱敏诊断日志**（自动隐去学号、手机号、密码、Cookie、ticket），可一键分类筛选与分享 | 报错黑盒化，难以定位学校接口或网络问题 |
+| **交互与视觉** | **Reanimated 4** 驱动、原生 `pagingEnabled` **跟手水平翻周**、粘性星期表头、实时时间红线、长按课程快捷菜单（编辑 / 删除）、清透青玉绿玻璃主题 | 切周生硬、缺少实时进度指示或界面广告信息流干扰 |
+
+---
+
 ## 界面预览
 
-> 截图来自 **iPhone TestFlight `v0.10.47 (build 13)`** 实拍（已做个人隐私脱敏），与官网 [sicau-pocket.com](https://sicau-pocket.com/) 共用同一份高清图源。
+> 截图来自 iPhone TestFlight 实拍（已做个人隐私脱敏），与官网 [sicau-pocket.com](https://sicau-pocket.com/) 共用同一份高清图源（`v0.11.0` 新特性见下方说明）。
 
 | 今天 | 课表 · 一周 | 专注 |
 | :---: | :---: | :---: |
@@ -43,31 +60,32 @@
 
 | 模块 | 说明 |
 | --- | --- |
-| 今天 | 清爽雾面光晕头：当前/下一节课程与实时进度条、快捷入口、今日日程、专注统计 |
-| 课表 | 10 节次网格（08:10 起，按官方作息）、一屏一周、连续节次自动合并、单双周 / 非本周灰底占位、翻周动画 |
+| 今天 | 清爽雾面光晕头：当前/下一节课程与实时进度条、30 天内近期考试倒计时（临近显示小时级紧迫文案）、快捷入口、今日日程、专注统计 |
+| 课表 | 10 节次网格（08:10 起，按官方作息）、一屏一周、原生 `pagingEnabled` 跟手水平翻周、粘性星期表头、实时时间红线、自动扩展第 19/20+ 考试周、考试红卡直显、长按快捷菜单（编辑 / 删除） |
 | 专注 | 番茄钟（15/25/45/60 分钟）、平滑进度弧动画、标签、今日记录、17 周热力图、连续天数 |
-| 我的 | 雾面玻璃个人卡、校区切换、校园服务入口、外观与数据设置 |
-| 课表导入 | 支持内置浏览器登录教务网导入，也支持免登录课表截图离线 OCR 导入 |
+| 我的 | 雾面玻璃个人卡、校区切换、校园服务入口、外观与数据设置、本地脱敏诊断日志 |
+| 课表导入 | 统一认证（密码 / 短信 / 微信扫码）一键同步课表；保留内置浏览器导入与免登录课表截图离线 OCR 双兜底 |
+| 考试安排 | 双源确认正考与缓补考，支持学期/类型筛选，保留未确定学期的记录；同步展示在课表网格、桌面小组件、本地提醒（1 天 + 1 小时）与 `.ics` 日历导出 |
 | 空闲教室 | 拉取教务处公开教室课表，按校区 / 教学楼 / 时段查询并本地缓存 |
-| 成绩查询 | 内置浏览器登录后一键解析加权平均分 / 绩点 / 挂科数 |
+| 成绩与排名 | 统一认证一键同步有效学分成绩、初修必修排名与综合排名，并自动补全姓名、专业与校区；保留内置浏览器导入兜底 |
 | 校园卡与电费 | 绑定学校一卡通 H5（`openid` 仅存本机），支持宿舍房间记忆 |
-| 校历与日历导出 | 校历原图与周历；支持导出或分享 `.ics` 文件到系统日历（鸿蒙可用桌面日历卡片替代小组件） |
-| 桌面小组件 | iOS WidgetKit（`targets/widget/`）与 Android 原生 `AppWidgetProvider`（`plugins/withScheduleWidget.js`） |
+| 校历与日历导出 | 校历原图与周历；支持导出或分享 `.ics` 文件到系统日历（含课程 + 考试与 `VALARM` 提醒，鸿蒙可用桌面日历卡片替代小组件） |
+| 桌面小组件 | iOS WidgetKit（`targets/widget/`）与 Android 原生 `AppWidgetProvider`（`plugins/withScheduleWidget.js`），同步展示当日考试红标与 30 天内倒计时 |
 
 ---
 
 ## 快速下载
 
-- **Android（arm64，Android 8.0+）**：前往 [GitHub Releases](https://github.com/GRERAT666708/sicau-pocket/releases/latest) 或 [官网下载页](https://sicau-pocket.com/download.html) 下载最新 APK（当前 `v0.10.47` / `versionCode 57`）。
-- **iOS**：当前通过 **TestFlight** 分发（build `13`），正式版正在推进上架审核。
+- **Android（arm64，Android 8.0+）**：前往 [GitHub Releases](https://github.com/GRERAT666708/sicau-pocket/releases/latest) 或 [官网下载页](https://sicau-pocket.com/download.html) 下载最新 APK（当前 `v0.11.0` / `versionCode 58`）。
+- **iOS**：当前通过 **TestFlight** 分发（build `14`），正式版正在推进上架审核。
 
 ---
 
 ## 隐私与安全
 
-- **无自有服务器与账号体系**：课程表、专注记录、成绩快照、个人设置均仅保存在本机 `AsyncStorage`。
-- **不接触账号密码**：教务网与校园一卡通登录都在学校官方网页内完成，App 不保存密码。
-- **按需联网**：仅在导入课表/成绩、同步公开空闲教室或检查版本更新（只拉取 `version.json`，不带设备标识）时联网。
+- **无自有服务器与账号体系**：课程表、考试安排、专注记录、成绩与排名快照、个人设置均仅保存在本机。
+- **凭据安全存储**：统一认证请求由设备直连学校 `webvpn.sicau.edu.cn` / `auth.sicau.edu.cn`，会话 Cookie 加密存于系统 Keychain / Keystore（`expo-secure-store`）；默认不保存密码，仅在用户主动开启「记住密码」时加密保存并可随时清除。内置浏览器导入与截图 OCR 兜底流程不接触密码。
+- **按需联网**：仅在登录/同步课表、成绩与排名、考试安排、公开空闲教室或检查版本更新（只拉取 `version.json`，不带设备标识）时联网。
 
 详见 [隐私政策](https://sicau-pocket.com/privacy.html)。
 
@@ -108,6 +126,9 @@ npx expo start
 
 # TypeScript 类型检查（不生成构建产物）
 ./node_modules/.bin/tsc --noEmit
+
+# 运行单元测试（Node v26+，覆盖加密、CookieJar、解析、双源确认等核心逻辑）
+node scripts/tests/run.mjs
 ```
 
 > 提示：`modules/mlkit-ocr` 已做可选加载保护，Web / Expo Go 可直接预览页面与动效；完整离线 OCR 与桌面小组件需在原生构建包中验证。更多说明见 [docs/android-setup.md](docs/android-setup.md) 与 [docs/sicau-api.md](docs/sicau-api.md)。
@@ -124,8 +145,24 @@ npx expo start
 
 ---
 
-## 备案与致谢
+## 致谢
+
+泥龙课表的成长离不开优秀开源项目的启发与社区贡献，在此致以诚挚感谢：
+
+1. **[better-sicau-ios](https://github.com/zymooll/better-sicau-ios)**（作者 **[@zymooll](https://github.com/zymooll)**）  
+   特别致谢作者对四川农业大学 WebVPN / 统一认证加密协议、教务系统 ASP 会话序列化、双源考试数据确认、成绩排名解析与工程容错思路的公开探索与分享。这些扎实的一线经验大幅提升了泥龙课表同步链路的稳定性与准确性。  
+   > 协议说明：由于 `better-sicau-ios` 仓库根目录未附带开源许可证文件，本项目仅参考其公开的 HTTP 接口契约、加密参数与架构思路，所有 TypeScript / Swift / Kotlin 代码均由本项目独立洁净室实现。
+
+2. **[ZZUPocket](https://github.com/3beuml/ZZUPocket)**（作者 **[@3beuml](https://github.com/3beuml)**）  
+   特别致谢作者在高校口袋校园助手产品形态、页面组织与信息架构上的早期启发，为泥龙课表的诞生提供了宝贵的参考范本。
+
+3. **开源生态**  
+   感谢 Expo、React Native、React Native Reanimated、Expo Router、`qrcode-generator` 等开源项目与维护者。
+
+---
+
+## 备案与协议
 
 - **APP 备案**：`蜀ICP备2026071533号-2A`
 - **网站备案**：`蜀ICP备2026071533号-1`
-- 产品思路参考郑州大学开源项目 [ZZUPocket](https://github.com/3beuml/ZZUPocket)，开源协议详见 [LICENSE](LICENSE)。
+- 本项目代码以 [MIT 协议](LICENSE) 开源；四川农业大学校名、校徽等标识归学校所有，本项目为个人学习作品，与四川农业大学官方无关。

@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://sicau-pocket.com/privacy.html">
 <meta name="theme-color" content="#176b47">
 <link rel="icon" href="/assets/img/icon.png?v=20261130">
-<link rel="stylesheet" href="/assets/css/style.css?v=20261203">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261222">
 </head>
 <body>
 
@@ -27,7 +27,7 @@
 
 <main class="wrap doc">
   <h1>隐私政策</h1>
-  <p class="updated">青禾小站（本网站）· 适用于「泥龙课表」移动应用（Android 与 iOS／iPadOS，包名 <code>io.github.grerat666708.sicaupocket</code>）及本网站 · 生效日期：2026 年 11 月 11 日</p>
+  <p class="updated">青禾小站（本网站）· 适用于「泥龙课表」移动应用（Android 与 iOS／iPadOS，包名 <code>io.github.grerat666708.sicaupocket</code>）及本网站 · 生效日期：2026 年 12 月 22 日</p>
 
   <nav class="toc" aria-label="目录">
     <a href="#not-collect">不收集的信息</a>
@@ -70,7 +70,10 @@
       <tr><td>偏好设置（主题、校区、专业、姓名、开学日期、总周数）</td><td>界面与默认值</td></tr>
       <tr><td>空闲教室缓存（教室列表与各教室整学期课表）</td><td>离线查看空闲教室，默认 7 天刷新</td></tr>
       <tr><td>一卡通 <code>openid</code>、电费房间（校区/楼栋/楼层/房间）与余额</td><td>打开学校一卡通页面、在主页显示宿舍电费</td></tr>
-      <tr><td>成绩表（导入后的课程与分数）</td><td>成绩查询页展示</td></tr>
+      <tr><td>成绩表与排名快照</td><td>成绩与排名页展示</td></tr>
+      <tr><td>考试安排（正考与缓补考）</td><td>考试页、课表红卡覆盖、小组件与考前提醒</td></tr>
+      <tr><td>会话 Cookie（加密存储于 Keychain / Keystore）</td><td>保持统一认证会话，默认不保存密码</td></tr>
+      <tr><td>本地脱敏诊断日志（上限 600 条）</td><td>排错参考，自动脱敏隐去学号、密码、手机号、Cookie 与 ticket</td></tr>
     </tbody>
   </table>
   </div>
@@ -84,6 +87,7 @@
     <tbody>
       <tr><td><code>jiaowu.sicau.edu.cn</code></td><td>导入课表/成绩、同步空闲教室（公开页面）</td><td>你在学校页面里登录后由系统自动携带的会话 Cookie；页面请求参数</td></tr>
       <tr><td><code>webvpn.sicau.edu.cn</code></td><td>校外访问教务系统时的学校 VPN 转发</td><td>同上</td></tr>
+      <tr><td><code>auth.sicau.edu.cn</code></td><td>川农统一认证登录（密码 / 短信 / 微信扫码）</td><td>用户主动提交的认证凭据或扫码会话参数（直连学校系统）</td></tr>
       <tr><td><code>yktwechat.sicau.edu.cn</code></td><td>校园一卡通余额、流水与电费充值页面</td><td>一卡通 <code>openid</code>（作为页面地址参数）</td></tr>
       <tr><td><code>sicau-pocket.com</code></td><td>检查是否有新版本（取一份 <code>app/version.json</code>）</td><td>无。请求里不带设备号、不带账号、不带任何标识；只读取版本号与下载地址</td></tr>
     </tbody>
@@ -93,11 +97,11 @@
   <p>版本检查是<strong>可关闭</strong>的：默认每 12 小时最多静默请求一次，只取一个版本号文件；取不到（离线、被墙、站点故障）就什么也不做，不影响课表、专注、校园卡等任何功能。到「设置 → 自动检查更新」关掉后，只有你自己点「检查更新」时才会联网。</p>
 
   <h2 id="webview">5. App 内置浏览器与"读取页面内容"</h2>
-  <p>导入课表、查成绩、看电费余额时，本应用会用一个内置浏览器打开学校的网页。为了把网页里的表格变成 App 里的数据，本应用会在<strong>这些学校页面</strong>内执行一小段脚本，读取页面上已经显示出来的文字（例如课表表格中的课程名、教室、教师，成绩表，电费余额数字），解析后保存在本机。</p>
+  <p>导入课表、查成绩与排名、看考试安排或电费余额时，本应用支持两种方式直连学校系统：</p>
   <ul>
-    <li>脚本只读取页面显示内容，不读取你在输入框里输入的内容，也不会读取或保存你的密码。</li>
-    <li>你的登录是在学校网页里完成的，密码直接提交给学校系统，不经过本应用的代码，也不写入本机存储。</li>
-    <li>脚本运行结果只在本机使用，不会发送到除学校域名之外的任何地址。</li>
+    <li><strong>统一认证一键同步</strong>：请求由你的手机直连学校 <code>webvpn.sicau.edu.cn</code> / <code>auth.sicau.edu.cn</code>，不经过任何开发者或第三方服务器。会话 Cookie 加密保存于系统安全存储（iOS Keychain / Android Keystore）；默认不保存密码，仅当你主动开启「记住密码」时才加密写入本机安全存储，且可随时在登录页清除。</li>
+    <li><strong>内置浏览器导入（兜底）</strong>：在官方网页内完成登录后执行只读脚本提取页面已显示的表格文字，不读取或保存你在网页输入框中输入的密码。</li>
+    <li>无论哪种方式，数据均只在本机使用，不会发送到除学校域名之外的任何地址。</li>
   </ul>
 
   <h2 id="permissions">6. 系统权限</h2>

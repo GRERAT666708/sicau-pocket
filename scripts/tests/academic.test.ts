@@ -1,0 +1,320 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  annotateExamTerms,
+  examWeekRange,
+  formatExamCountdown,
+  formatExamUrgency,
+  getUpcomingExams,
+  isConfirmedExamPage,
+  mapExamToPeriodSpan,
+  mergeExams,
+  parseExams,
+  parseExamWindow,
+  saveExams,
+  clearExams,
+} from '../../lib/exams.ts';
+import { weekNumber } from '../../lib/date.ts';
+import { buildIcs } from '../../lib/ics.ts';
+import { buildExamReminderEvents } from '../../lib/reminders.ts';
+import { buildWidgetPayload } from '../../lib/widgetSync.ts';
+import { encodeGb2312 } from '../../lib/gb2312.ts';
+import {
+  filterEffectiveGrades,
+  isConfirmedGradePage,
+  isConfirmedRankingPage,
+  parseGradeRanking,
+  parseGrades,
+} from '../../lib/grades.ts';
+import {
+  normalizeJiaowuPath,
+  resolveJiaowuHref,
+  SicauAuthClient,
+  type HttpResponseSnapshot,
+} from '../../lib/sicauAuth.ts';
+import { SicauAcademicService } from '../../lib/sicauAcademic.ts';
+
+function jsonRes(obj: unknown, status = 200, setCookieHeaders: string[] = []): HttpResponseSnapshot {
+  return {
+    status,
+    headers: { 'content-type': 'application/json' },
+    setCookieHeaders,
+    bodyBytes: new TextEncoder().encode(JSON.stringify(obj)),
+  };
+}
+
+function htmlRes(html: string, status = 200, setCookieHeaders: string[] = []): HttpResponseSnapshot {
+  return {
+    status,
+    headers: { 'content-type': 'text/html; charset=gb2312' },
+    setCookieHeaders,
+    bodyBytes: encodeGb2312(html),
+  };
+}
+
+async function loginMockClient(
+  extraHandler: (url: string, body?: string) => Promise<HttpResponseSnapshot> | HttpResponseSnapshot,
+): Promise<SicauAuthClient> {
+  const pngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const auth = new SicauAuthClient({
+    persist: false,
+    executor: async ({ url, body }) => {
+      if (url.includes('/api/v1/captcha')) {
+        return jsonRes({ uuid: 'cap-1', data: `data:image/png;base64,${pngB64}` });
+      }
+      if (url.includes('/api/v1/cas/login') && url.includes('appid=b54a2f27')) {
+        return jsonRes({ code: 200, data: { st: 'ST-JW', userId: 'u1' } });
+      }
+      if (url.includes('/api/v1/cas/login')) {
+        return jsonRes({ code: 200, data: { st: 'ST-VPN', userId: 'u1' } });
+      }
+      if (url.includes('/user/info')) {
+        return jsonRes({ username: '20260001', userType: 'student' });
+      }
+      if (url.includes('/user/portal_groups')) {
+        return jsonRes({ data: [{ name: '教务系统', redirect: '/https/777264/' }] });
+      }
+      return extraHandler(url, body);
+    },
+  });
+  const cap = await auth.fetchCaptcha();
+  await auth.loginWithPassword({
+    username: '20260001',
+    password: 'pw',
+    captcha: 'abcd',
+    uuid: cap.uuid,
+    rememberPassword: false,
+  });
+  return auth;
+}
+
+test('jiaowu URL normalize & resolve strip WebVPN prefix cleanly', () => {
+  assert.equal(
+    normalizeJiaowuPath('https://webvpn.sicau.edu.cn/https/77726476706e/xuesheng/kao/kao/xuesheng.asp?title_id1=01'),
+    '/xuesheng/kao/kao/xuesheng.asp?title_id1=01',
+  );
+  assert.equal(
+    resolveJiaowuHref('/xuesheng/chengji/chengji/chengji.asp', 'sear_ch_xf.asp'),
+    '/xuesheng/chengji/chengji/sear_ch_xf.asp',
+  );
+  assert.equal(
+    resolveJiaowuHref('/xuesheng/chengji/chengji/chengji.asp', '../../kao/xuesheng.asp'),
+    '/xuesheng/kao/xuesheng.asp',
+  );
+});
+
+test('grades parser: rejects exam-shaped table, filters ineffective rows, parses rankings', () => {
+  const examHtml = '<table><tr><th>课程</th><th>考试时间</th><th>考试教室</th><th>座位号</th></tr><tr><td>高数</td><td>2026-06-20</td><td>1-101</td><td>12</td></tr></table>';
+  assert.equal(isConfirmedGradePage(examHtml, []), false);
+
+  const gradeHtml = `
+    <table>
+      <tr><th>学期</th><th>课程名称</th><th>学分</th><th>成绩</th><th>绩点</th><th>有效</th></tr>
+      <tr><td>2025-2026-2</td><td>高等数学</td><td>4</td><td>92</td><td>4.2</td><td>是</td></tr>
+      <tr><td>2025-2026-2</td><td>大学物理</td><td>3</td><td>50</td><td>0</td><td>否</td></tr>
+    </table>
+  `;
+  const parsed = parseGrades(gradeHtml);
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) {
+    assert.equal(parsed.items.length, 2);
+    const eff = filterEffectiveGrades(parsed.items);
+    assert.equal(eff.length, 1);
+    assert.equal(eff[0].course, '高等数学');
+    assert.equal(isConfirmedGradePage(gradeHtml, eff), true);
+  }
+
+  const rankHtml = '<html><body>初修必修加权排名：5/120；加权平均成绩为89.52；平均绩点：3.92</body></html>';
+  const ranking = parseGradeRanking(rankHtml, '初修必修加权排名');
+  assert.equal(isConfirmedRankingPage(rankHtml, ranking), true);
+  assert.ok(ranking.metrics.some((m) => m.label.includes('排名') && m.value === '5/120'));
+});
+
+test('exams parser: merges primary + makeup, deduplicates, preserves unknown terms', () => {
+  const primaryHtml = `
+    <table>
+      <tr><th>学期</th><th>课程名称</th><th>考试时间</th><th>考试地点</th><th>座位号</th></tr>
+      <tr><td>2025-2026-2</td><td>高等数学</td><td>2026-06-20 09:00</td><td>一教101</td><td>8</td></tr>
+      <tr><td></td><td>无日期课程</td><td></td><td>二教201</td><td>3</td></tr>
+    </table>
+  `;
+  const makeupHtml = `
+    <table>
+      <tr><th>课程</th><th>补考时间</th><th>考试地点</th></tr>
+      <tr><td>线性代数</td><td>2026-09-10 14:00</td><td>一教202</td></tr>
+    </table>
+  `;
+  const primary = parseExams(primaryHtml, 'primary');
+  const makeup = parseExams(makeupHtml, 'makeup');
+  assert.equal(isConfirmedExamPage(primaryHtml, primary), true);
+  assert.equal(isConfirmedExamPage(makeupHtml, makeup), true);
+
+  const merged = annotateExamTerms(mergeExams(primary, makeup));
+  assert.equal(merged.length, 3);
+  const resit = merged.find((e) => e.course === '线性代数');
+  assert.ok(resit?.isResit);
+  assert.equal(resit?.inferredTerm, '2026-2027-1');
+  const unknown = merged.find((e) => e.course === '无日期课程');
+  assert.equal(unknown?.term, '');
+  assert.equal(unknown?.inferredTerm, undefined);
+});
+
+test('SicauAuthClient: logout invalidates in-flight captcha/request via generation guard', async () => {
+  let resolveFetch!: (val: HttpResponseSnapshot) => void;
+  const auth = new SicauAuthClient({
+    persist: false,
+    executor: ({ url }) => {
+      if (url.includes('/api/v1/captcha')) {
+        return new Promise<HttpResponseSnapshot>((res) => {
+          resolveFetch = res;
+        });
+      }
+      return Promise.resolve(htmlRes('<html>ok</html>'));
+    },
+  });
+
+  const pending = auth.fetchCaptcha();
+  await new Promise((r) => setTimeout(r, 15));
+  await auth.logout();
+  resolveFetch(jsonRes({ uuid: 'late-cap', data: 'data:image/png;base64,iVBORw0KGgo=' }));
+
+  await assert.rejects(pending, /取消/);
+});
+
+test('SicauAcademicService: partial exam failure does not poison cache & forceRefresh bypasses cache', async () => {
+  let makeupCall = 0;
+  let primaryCall = 0;
+  const auth = await loginMockClient((url) => {
+    if (url.includes('xuesheng.asp')) {
+      primaryCall += 1;
+      return htmlRes('<table><tr><th>课程</th><th>考试时间</th><th>考试地点</th></tr><tr><td>高数</td><td>2026-06-20 09:00</td><td>一教101</td></tr></table>');
+    }
+    if (url.includes('xxqk.asp')) {
+      makeupCall += 1;
+      if (makeupCall <= 2) return htmlRes('error', 500);
+      return htmlRes('<table><tr><th>课程</th><th>补考时间</th><th>考试地点</th></tr><tr><td>线代</td><td>2026-09-10 09:00</td><td>一教202</td></tr></table>');
+    }
+    return htmlRes('<html>ok</html>');
+  });
+
+  const svc = new SicauAcademicService({ auth, cacheTtlMs: 300_000 });
+  // 第一次：正考成功、缓补考 500 → 必须报错且不写入缓存
+  await assert.rejects(() => svc.fetchExams(), /缓补考/);
+
+  // 第二次：两路成功 → 正常返回 2 条并缓存
+  const firstOk = await svc.fetchExams();
+  assert.equal(firstOk.items.length, 2);
+  const callsAfterOk = primaryCall;
+
+  // 第三次：未强制刷新 → 命中缓存
+  const cached = await svc.fetchExams({ forceRefresh: false });
+  assert.equal(cached.items.length, 2);
+  assert.equal(primaryCall, callsAfterOk);
+
+  // 第四次：forceRefresh=true → 绕过缓存重新请求
+  const forced = await svc.fetchExams({ forceRefresh: true });
+  assert.equal(forced.items.length, 2);
+  assert.ok(primaryCall > callsAfterOk);
+});
+
+test('SicauAcademicService: ranking failure downgrades with warning instead of failing grades', async () => {
+  const auth = await loginMockClient((url) => {
+    if (url.includes('sear_ch_xf.asp')) {
+      return htmlRes('<table><tr><th>学期</th><th>课程</th><th>学分</th><th>成绩</th><th>绩点</th></tr><tr><td>2025-2026-2</td><td>高数</td><td>4</td><td>90</td><td>4.0</td></tr></table>');
+    }
+    if (url.includes('zytong_cx.asp') || url.includes('zytongall.asp')) {
+      return htmlRes('<html>error</html>', 500);
+    }
+    return htmlRes('<html>ok</html>');
+  });
+
+  const svc = new SicauAcademicService({ auth });
+  const res = await svc.fetchGrades({ forceRefresh: true });
+  assert.equal(res.items.length, 1);
+  assert.equal(res.rankings.initialRequired, null);
+  assert.equal(res.rankings.all, null);
+  assert.equal(res.warnings.length, 2);
+});
+
+test('exam scheduling: parseExamWindow, mapExamToPeriodSpan, countdown & Sunday weekNumber fix', () => {
+  const win = parseExamWindow('2026-06-20 09:00-11:00');
+  assert.ok(win);
+  assert.equal(win.dateISO, '2026-06-20');
+  assert.equal(win.startMinutes, 540);
+  assert.equal(win.endMinutes, 660);
+  assert.deepEqual(mapExamToPeriodSpan(win), { start: 2, end: 3 });
+
+  const single = parseExamWindow('2026年6月21日 14:20');
+  assert.ok(single);
+  assert.equal(single.endMinutes, single.startMinutes + 120);
+  assert.equal(parseExamWindow('时间待定'), null);
+
+  // 周日报到日 2026-03-01 → 第一教学周周一为 2026-03-02（不应倒退到 2 月 23 日）
+  assert.equal(weekNumber('2026-03-01', new Date('2026-03-02T04:00:00Z')), 1);
+  assert.equal(weekNumber('2026-03-01', new Date('2026-03-09T04:00:00Z')), 2);
+  assert.equal(formatExamCountdown(0), '今天');
+  assert.equal(formatExamCountdown(1), '明天');
+  assert.equal(formatExamCountdown(5), '5 天后');
+});
+
+test('exam reminders & ICS export generate 1d+1h alarms and seat info', () => {
+  const sample = parseExams(
+    '<table><tr><th>课程</th><th>考试时间</th><th>考试地点</th><th>座位号</th></tr><tr><td>操作系统</td><td>2026-12-26 09:00-11:00</td><td>十教201</td><td>18</td></tr></table>',
+    'primary',
+  );
+  const now = new Date('2026-12-22T10:00:00Z');
+  const reminders = buildExamReminderEvents(sample, now);
+  assert.equal(reminders.length, 2);
+  assert.ok(reminders[0].title.includes('明天考试'));
+  assert.ok(reminders[1].title.includes('1 小时后考试'));
+  assert.ok(reminders[0].body.includes('座位 18'));
+
+  const ics = buildIcs({
+    termName: '2026-2027-1',
+    termStart: '2026-09-07',
+    courses: [],
+    exams: sample,
+  });
+  assert.ok(ics.includes('SUMMARY:[考试] 操作系统'));
+  assert.ok(ics.includes('LOCATION:十教201'));
+  assert.ok(ics.includes('座位号：18'));
+  assert.ok(ics.includes('TRIGGER:-P1D'));
+  assert.ok(ics.includes('TRIGGER:-PT1H'));
+});
+
+test('widgetSync: mixes today exam ahead of classes and populates 30-day upcomingExam with urgency', async () => {
+  const todayExams = parseExams(
+    '<table><tr><th>课程</th><th>考试时间</th><th>考试地点</th><th>座位号</th></tr><tr><td>编译原理</td><td>2026-12-23 09:00-11:00</td><td>一教302</td><td>7</td></tr></table>',
+    'primary',
+  );
+  await saveExams(todayExams);
+  const todayPayload = buildWidgetPayload(new Date('2026-12-23T00:30:00Z'));
+  assert.equal(todayPayload.payloadVersion, 1);
+  assert.equal(todayPayload.courses[0]?.kind, 'exam');
+  assert.equal(todayPayload.courses[0]?.seat, '7');
+  assert.equal(todayPayload.upcomingExam, undefined);
+
+  // 明天（≤ 1 天）：显示小时倒计时
+  const win = parseExamWindow('2026-12-23 09:00-11:00')!;
+  assert.equal(formatExamUrgency(win, 1, Date.parse('2026-12-22T15:00:00Z')), '还剩 10 小时');
+
+  // 25 天后（≤ 30 天）：显示 upcomingExam
+  const within30 = buildWidgetPayload(new Date('2026-11-28T02:00:00Z'));
+  assert.ok(within30.upcomingExam);
+  assert.equal(within30.upcomingExam?.daysLeft, 25);
+
+  // 35 天后（> 30 天）：不打扰
+  const beyond30 = buildWidgetPayload(new Date('2026-11-18T02:00:00Z'));
+  assert.equal(beyond30.upcomingExam, undefined);
+
+  // 考试周范围（第 19 周检查：2026-09-07 开学 → 2027-01-12 为第 19 周）
+  const week19Exams = parseExams(
+    '<table><tr><th>课程</th><th>考试时间</th><th>考试地点</th></tr><tr><td>数据结构</td><td>2027-01-12 09:00-11:00</td><td>十教101</td></tr></table>',
+    'primary',
+  );
+  assert.deepEqual(examWeekRange(week19Exams, '2026-09-07'), { minWeek: 19, maxWeek: 19 });
+
+  const upcoming = getUpcomingExams(todayExams, Date.parse('2026-12-20T02:00:00Z'), 30);
+  assert.equal(upcoming.length, 1);
+  await clearExams();
+});

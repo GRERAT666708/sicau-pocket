@@ -1,0 +1,147 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
+import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Card, GhostButton } from '@/components/UIKit';
+import { radius, spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import {
+  clearDiagLogs,
+  exportDiagLogs,
+  getDiagLogs,
+  subscribeDiagLogs,
+  type DiagCategory,
+} from '@/lib/diagLog';
+
+const CATEGORIES: ('all' | DiagCategory)[] = ['all', 'auth', 'session', 'academic', 'network', 'storage'];
+
+export default function DiagLogScreen() {
+  const t = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [cat, setCat] = useState<'all' | DiagCategory>('all');
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const logs = useSyncExternalStore(
+    subscribeDiagLogs,
+    () => getDiagLogs(),
+    () => [],
+  );
+
+  const filtered = useMemo(() => {
+    const list = cat === 'all' ? [...logs] : logs.filter((item) => item.category === cat);
+    return list.reverse();
+  }, [cat, logs]);
+
+  const handleShare = async () => {
+    const text = exportDiagLogs(false);
+    if (!text) {
+      setNotice('当前没有可导出的日志');
+      return;
+    }
+    try {
+      await Share.share({ message: text });
+      setNotice('已打开脱敏日志分享面板（不含密码、Cookie 或学号明文）');
+    } catch {
+      setNotice('分享面板打开失败');
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          paddingHorizontal: spacing.lg,
+          paddingTop: 8,
+          paddingBottom: 6,
+        }}
+      >
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} hitSlop={12}>
+          <Ionicons name="chevron-back" size={24} color={t.text} />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 18, fontWeight: '700', color: t.text }}>诊断日志（脱敏）</Text>
+          <Text style={{ fontSize: 11.5, color: t.textTertiary, marginTop: 1 }}>
+            共 {logs.length} 条 · 自动隐藏学号、手机号、密码与 Cookie
+          </Text>
+        </View>
+      </View>
+
+      <View style={{ paddingHorizontal: spacing.lg, paddingVertical: 6, gap: 10 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {CATEGORIES.map((c) => {
+            const active = cat === c;
+            return (
+              <Pressable
+                key={c}
+                onPress={() => setCat(c)}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: radius.pill,
+                  backgroundColor: active ? t.primary : t.surfaceAlt,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? '#FFFFFF' : t.textSecondary }}>
+                  {c === 'all' ? '全部' : c}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <GhostButton label="分享脱敏日志" icon="share-outline" onPress={() => void handleShare()} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <GhostButton
+              label="清空日志"
+              icon="trash-outline"
+              onPress={() => {
+                clearDiagLogs();
+                setNotice('日志已清空');
+              }}
+            />
+          </View>
+        </View>
+        {notice ? <Text style={{ fontSize: 11.5, color: t.textSecondary }}>{notice}</Text> : null}
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: 6, paddingBottom: 60, gap: 8 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {filtered.length === 0 ? (
+          <Card>
+            <Text style={{ fontSize: 12.5, color: t.textSecondary }}>暂无日志记录</Text>
+          </Card>
+        ) : (
+          filtered.map((entry) => {
+            const time = new Date(entry.at).toLocaleTimeString('zh-CN', { hour12: false });
+            let msg = entry.message;
+            if (entry.sensitive) {
+              for (const k of Object.keys(entry.sensitive)) {
+                msg = msg.replaceAll(`{${k}}`, '<redacted>');
+              }
+            }
+            const levelColor =
+              entry.level === 'error' ? '#C0392B' : entry.level === 'notice' ? '#B4532A' : t.primaryDark;
+            return (
+              <Card key={entry.id} style={{ paddingVertical: 10, paddingHorizontal: 12, gap: 3 }}>
+                <Text style={{ fontSize: 10.5, fontWeight: '600', color: levelColor }}>
+                  {`${time} · ${entry.level.toUpperCase()} · ${entry.category}`}
+                </Text>
+                <Text style={{ fontSize: 12, color: t.text, lineHeight: 18 }}>{msg}</Text>
+              </Card>
+            );
+          })
+        )}
+      </ScrollView>
+    </View>
+  );
+}

@@ -7,6 +7,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { hydrate, useAppState } from '@/lib/store';
 import { hydrateClassrooms } from '@/lib/classroom';
 import { hydrateGrades } from '@/lib/grades';
+import { hydrateExams } from '@/lib/exams';
+import { sicauAuth } from '@/lib/sicauAuth';
 import { startWidgetSync } from '@/lib/widgetSync';
 import { ensureMaintenanceTask, startReminderSync } from '@/lib/backgroundTasks';
 import { startNotificationTapRouting } from '@/lib/reminders';
@@ -29,6 +31,8 @@ export default function RootLayout() {
     hydrate().finally(() => setReady(true));
     void hydrateClassrooms();
     void hydrateGrades();
+    void hydrateExams();
+    void sicauAuth.restoreSession();
   }, []);
 
   useEffect(() => {
@@ -93,6 +97,9 @@ export default function RootLayout() {
         <Stack.Screen name="web-import" />
         <Stack.Screen name="grades" />
         <Stack.Screen name="grade-import" options={{ presentation: 'card' }} />
+        <Stack.Screen name="exams" />
+        <Stack.Screen name="auth-login" />
+        <Stack.Screen name="diag-log" />
         <Stack.Screen name="calendar" />
         <Stack.Screen name="privacy" options={{ headerShown: false }} />
         <Stack.Screen name="about" />

@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://sicau-pocket.com/faq.html">
 <meta name="theme-color" content="#176b47">
 <link rel="icon" href="/assets/img/icon.png?v=20261130">
-<link rel="stylesheet" href="/assets/css/style.css?v=20261203">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261222">
 </head>
 <body>
 
@@ -48,7 +48,7 @@
 
   <h2 id="timetable">课表相关</h2>
   <details class="faq"><summary>怎么导入我自己的课表？</summary>
-    <div class="faq-body"><p>两种方式，都在「导入课表」页里：① 点「打开教务网并导入」，登录学校教务系统（校外会走校园 VPN），进到"我的课表/课表查询"后点底部「导入这个页面」；② 点「选一张课表截图」，把教务网的整周课表截一张图，App 在手机本地离线识别生成课表，图片不会上传。课表页顶部提示条的「去导入」和「我的 → 教务课表导入」都能进这个页面。</p></div></details>
+    <div class="faq-body"><p>支持三种方式，都在「导入课表」页里：① <strong>川农统一认证一键同步</strong>（推荐）：支持账号密码、短信验证码与微信扫码登录，设备直连学校 WebVPN 自动拉取课表、考试与成绩；② <strong>内置浏览器登录教务网</strong>（兜底）：打开学校官方网页自行登录，进到课表页点底部「导入这个页面」；③ <strong>免登录课表截图 OCR</strong>（兜底）：选一张教务网整周课表截图，手机本机离线识别生成课表，图片不上传。</p></div></details>
   <details class="faq"><summary>第一次打开看到的是示例课表？</summary>
     <div class="faq-body"><p>是。全新安装时会放一份动物医学专业的示例课表，课表页顶部有提示条，点「去导入」就会换成你自己的。导入后示例课表会被替换，提示条也不再出现。</p></div></details>
   <details class="faq"><summary>周次不对 / 显示未开学？</summary>
@@ -67,8 +67,8 @@
   <h2 id="features-q">功能相关</h2>
   <details class="faq"><summary>空闲教室的数据从哪来？准吗？</summary>
     <div class="faq-body"><p>来自教务处「教室课表」的公开页面：先同步教室总表（211 间），再按楼栋抓每间教室整学期的课表，缓存在本机 7 天。它是学校排课数据，能反映正常课程占用，但不包括临时借用的活动、考试、调课，实际去之前建议门口看一眼。</p></div></details>
-  <details class="faq"><summary>成绩查询是怎么实现的？安全吗？</summary>
-    <div class="faq-body"><p>在 App 内置浏览器里登录教务，进到成绩页面，点底部「导入这个页面」，App 读取页面上已经显示的成绩表格并保存到本机。密码在学校的网页里输入，App 不读取、不保存。</p></div></details>
+  <details class="faq"><summary>成绩查询和考试安排是怎么实现的？安全吗？</summary>
+    <div class="faq-body"><p>既可以通过「川农统一认证」直连学校系统一键同步有效学分、初修必修/综合排名与正考/缓补考安排（Cookie 加密存于 Keychain/Keystore，默认不存密码），也可以继续在 App 内置浏览器里登录教务网提取页面表格。所有数据仅保存在本机。</p></div></details>
   <details class="faq"><summary>宿舍电费余额怎么来的？为什么点进去是学校的页面？</summary>
     <div class="faq-body"><p>电费充值在一卡通（智慧川农）的 H5 里，App 没有官方接口，所以做法是：你把微信里的一卡通链接（带 <code>openid</code>）粘贴绑定一次，之后 App 用内置浏览器打开学校的电费页，读出你选过的房间与余额显示在主页。充值仍在学校的页面里完成。选错宿舍可以在校园卡页点「重新选宿舍」清掉重选。</p></div></details>
   <details class="faq"><summary>桌面小组件怎么加？</summary>
@@ -95,8 +95,10 @@
   <h2 id="other">其他</h2>
   <details class="faq"><summary>这是学校官方 App 吗？</summary>
     <div class="faq-body"><p>不是。是个人学习作品，与四川农业大学官方无关，不发布任何学校通知。涉及学校系统的使用请遵守学校规定。</p></div></details>
+  <details class="faq"><summary>同步失败怎么办？诊断日志会泄露隐私吗？</summary>
+    <div class="faq-body"><p>可以在「设置 → 诊断日志」里查看最近的网络与解析记录，日志会自动脱敏隐去学号、手机号、密码、Cookie 与 ticket，方便截图或分享定位问题；若学校接口临时变动，也可随时切换内置浏览器或截图 OCR 兜底。</p></div></details>
   <details class="faq"><summary>能加 XX 功能吗？</summary>
-    <div class="faq-body"><p>欢迎提。项目在 GitHub 开源，也可以直接发邮件。已经做掉的有 iOS 版、上课提醒（本地通知）、.ics 导出；还在计划里的有考试安排、"每天 2 列宽"的课表视图；完美校园的电费接口因为网关不通、App 有加固，暂时不做。</p></div></details>
+    <div class="faq-body"><p>欢迎提。项目在 GitHub 开源，也可以直接发邮件。已经做掉的有 iOS 版、统一认证三模同步、考试安排全链路联动（课表 / 小组件 / 提醒 / .ics）、成绩排名与脱敏诊断日志；还在计划里的有"每天 2 列宽"课表视图与更细粒度的课程重叠排版。</p></div></details>
 </main>
 
 <footer>

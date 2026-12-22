@@ -1,3 +1,4 @@
+import { parseExamWindow, type ExamItem } from './exams';
 import { periodEnd, periodStart } from './periods';
 import type { Course } from './types';
 
@@ -17,6 +18,8 @@ export type IcsOptions = {
   /** 第 1 教学周的周一，YYYY-MM-DD */
   termStart: string;
   courses: Course[];
+  /** 可选：附带导出的考试日程 */
+  exams?: ExamItem[];
   /** 提前多少分钟提醒；0 表示不加提醒 */
   remindMinutes?: number;
 };
@@ -128,7 +131,7 @@ function weeksLabel(weeks: number[]): string {
 
 /** 生成整份 .ics 文本 */
 export function buildIcs(options: IcsOptions): string {
-  const { termName, termStart, courses, remindMinutes = 10 } = options;
+  const { termName, termStart, courses, exams = [], remindMinutes = 10 } = options;
   const start = parseTermStart(termStart);
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -195,6 +198,46 @@ export function buildIcs(options: IcsOptions): string {
     }
   }
 
+  // 考试日程（单次事件，默认带考前 1 天与考前 1 小时提醒）
+  const examStamp = utcStamp(new Date());
+  for (const exam of exams) {
+    const win = parseExamWindow(exam.time);
+    if (!win) continue;
+    const [ey, em, ed] = win.dateISO.split('-').map(Number);
+    const examDate = new Date(ey, em - 1, ed);
+    const detail = [
+      exam.type ? `类型：${exam.type}` : exam.isResit ? '类型：缓补考' : '类型：正考',
+      exam.location ? `地点：${exam.location}` : '',
+      exam.seat ? `座位号：${exam.seat}` : '',
+      exam.teacher ? `教师：${exam.teacher}` : '',
+      exam.note ? `备注：${exam.note}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:sicau-pocket-exam-${escapeText(exam.id)}@sicau-pocket`,
+      `DTSTAMP:${examStamp}`,
+      `DTSTART;TZID=${TZID}:${stamp(examDate, win.startMinutes)}`,
+      `DTEND;TZID=${TZID}:${stamp(examDate, win.endMinutes)}`,
+      `SUMMARY:${escapeText(`[考试] ${exam.course}`)}`,
+      exam.location ? `LOCATION:${escapeText(exam.location)}` : '',
+      `DESCRIPTION:${escapeText(detail)}`,
+      'TRANSP:OPAQUE',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escapeText(`明天考试：${exam.course}`)}`,
+      'TRIGGER:-P1D',
+      'END:VALARM',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escapeText(`1 小时后考试：${exam.course}`)}`,
+      'TRIGGER:-PT1H',
+      'END:VALARM',
+      'END:VEVENT',
+    );
+  }
+
   lines.push('END:VCALENDAR');
   return lines.filter(Boolean).map(fold).join('\r\n') + '\r\n';
 }
@@ -252,8 +295,8 @@ async function writeIcsFile(text: string, termName: string): Promise<string | nu
  * 用于把课表发给同学、或在鸿蒙那一侧用系统日历打开。
  */
 export async function shareIcs(options: IcsOptions): Promise<IcsExportResult> {
-  if (!options.courses.length) return { ok: false, reason: 'no-courses' };
-  if (!parseTermStart(options.termStart)) return { ok: false, reason: 'no-term-start' };
+  if (!options.courses.length && !(options.exams?.length)) return { ok: false, reason: 'no-courses' };
+  if (!parseTermStart(options.termStart) && !(options.exams?.length)) return { ok: false, reason: 'no-term-start' };
 
   const text = buildIcs(options);
   const events = (text.match(/BEGIN:VEVENT/g) ?? []).length;
@@ -296,8 +339,8 @@ export async function shareIcs(options: IcsOptions): Promise<IcsExportResult> {
  * Web：交给浏览器下载。
  */
 export async function exportIcs(options: IcsOptions): Promise<IcsExportResult> {
-  if (!options.courses.length) return { ok: false, reason: 'no-courses' };
-  if (!parseTermStart(options.termStart)) return { ok: false, reason: 'no-term-start' };
+  if (!options.courses.length && !(options.exams?.length)) return { ok: false, reason: 'no-courses' };
+  if (!parseTermStart(options.termStart) && !(options.exams?.length)) return { ok: false, reason: 'no-term-start' };
 
   const text = buildIcs(options);
   const events = (text.match(/BEGIN:VEVENT/g) ?? []).length;

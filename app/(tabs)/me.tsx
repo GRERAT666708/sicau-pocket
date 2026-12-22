@@ -11,6 +11,7 @@ import { GuideCard } from '@/components/GuideCard';
 import { IOS_INSTALL_PAGE, downloadApk, installApk, supportsInAppInstall } from '@/lib/apkUpdate';
 import { formatSize, useUpdate } from '@/lib/update';
 import { effectiveCampus } from '@/lib/campusState';
+import { useSicauAuthUser } from '@/lib/authHooks';
 import { useTheme } from '@/hooks/useTheme';
 import { AppBackground } from '@/components/AppBackground';
 import { GlassPressable, GlassSurface } from '@/components/Glass';
@@ -18,6 +19,7 @@ import { PressScale, Reveal } from '@/components/motion';
 
 const ROUTES: Record<string, Href> = {
   grades: '/grades',
+  exams: '/exams' as Href,
   calendar: '/calendar',
 };
 
@@ -33,7 +35,8 @@ const SERVICES: {
 }[] = [
   { key: 'electricity', label: '电费 · 一卡通', icon: 'flash-outline', color: '#C97B2E', hint: '余额 / 流水 / 充值', iconSize: 17 },
   { key: 'classroom', label: '空闲教室', icon: 'school-outline', color: '#2E8B6E', iconSize: 21, hint: '教务真实课表' },
-  { key: 'grades', label: '成绩查询', icon: 'ribbon-outline', color: '#2F7A9A', iconSize: 19, hint: '从教务系统导入' },
+  { key: 'grades', label: '成绩与排名', icon: 'ribbon-outline', color: '#2F7A9A', iconSize: 19, hint: '成绩与加权排名' },
+  { key: 'exams', label: '考试安排', icon: 'document-text-outline', color: '#B4532A', iconSize: 19, hint: '正考与缓补考' },
   { key: 'calendar', label: '校历', icon: 'calendar-outline', color: '#8A5A2B', iconSize: 19, hint: '开学周次与作息' },
 ];
 
@@ -42,6 +45,7 @@ export default function MeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, settings, courses, sessions } = useAppState();
+  const authUser = useSicauAuthUser();
   const week = currentWeek(settings);
 
   // iOS 版通过 TestFlight 更新，不再用版本号比对（那里只有 APK 信息）
@@ -274,6 +278,13 @@ export default function MeScreen() {
             title="学期与周次"
             subtitle={`${settings.termName} · 共 ${settings.totalWeeks} 周`}
             onPress={() => router.push('/settings')}
+          />
+          <View style={{ height: 1, backgroundColor: t.border }} />
+          <ListRow
+            icon="shield-checkmark-outline"
+            title="川农统一认证"
+            subtitle={authUser ? `已登录：${authUser.username}` : '登录后一键同步课表、成绩与考试'}
+            onPress={() => router.push('/auth-login' as Href)}
           />
           <View style={{ height: 1, backgroundColor: t.border }} />
           <ListRow

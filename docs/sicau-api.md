@@ -253,3 +253,23 @@ iOS 真机（Wi-Fi 代理 + 已信任根证书）表现一致。
 - `elec.sicau.edu.cn`（ECMS）是另一套：`POST /api/basic/users/login {name,pass,captchacode,uuid}`，
   数据接口要 Bearer；`loginbyphonenum` / `tpsso` 属第三方白名单（带 AppId/Key/Secret）。
   学生侧没有 ECMS 账号，公众号密码与它无关。
+
+## 10. 统一认证（WebVPN + 川农e认证 JSON API，已接入）
+
+实现位于 `lib/sicauCrypto.ts`、`lib/cookieJar.ts`、`lib/secureSession.ts`、`lib/sicauAuth.ts`、`lib/sicauAcademic.ts`。
+
+- Auth 代理前缀：`https://webvpn.sicau.edu.cn/https/77726476706e69737468656265737421f1e25594692361537f1dc7a99c406d36ef`
+- 查询标记：`vpn-12-o2-auth.sicau.edu.cn`
+- AppID：WebVPN `aea49a21-6b26-4e8f-bcfc-80e3de591c93` / 教务 `b54a2f27-f7ba-4b91-bbf0-3b2b12244d14`
+- 加密载荷解密：若响应含 `requestId` 且 `data` 非 `data:image/*`，则 `key = MD5(requestId + ":sicau-cas")`，前 16 字节为 IV，其余为 AES-128-CBC (PKCS7) 密文。
+- 登录接口：
+  - `GET /api/v1/captcha`（图形验证码）
+  - `POST /api/v1/cas/login`（账号密码登录）
+  - `POST /api/v1/sms/send`、`POST /api/v1/cas/loginByPhone`（短信登录）
+  - `POST /api/v1/cas/getLoginQr`、`POST /api/v1/cas/getCasLoginQrRes`（微信扫码登录）
+- 教务建链：`GET /user/info` → `GET /user/portal_groups` 获取教务 redirect → `GET /api/v1/cas/login?appid=<jiaowuAppId>` → 回调 `/jiaoshi/aspsso/caslogin.asp`。
+- 教务功能路径：
+  - 有效学分成绩：`/xuesheng/chengji/chengji/chengji.asp` → `sear_ch_xf.asp`（回退 `sear_ch_all.asp`）
+  - 专业排名：`zytong_cx.asp`（初修必修加权）、`zytongall.asp`（全部成绩加权）
+  - 考试安排：`/xuesheng/kao/kao/xuesheng.asp?title_id1=01`（正考）、`/xuesheng/chengji/chengji/xxqk.asp`（缓补考）
+  - 学期切换与课表：`/xuesheng/gongxuan/gongxuan/bxq.asp` → `xszhinan.asp?title_id1=9&xueqi=<term>` → `kbbanji.asp?title_id1=4`

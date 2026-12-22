@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://sicau-pocket.com/download.html">
 <meta name="theme-color" content="#176b47">
 <link rel="icon" href="/assets/img/icon.png?v=20261130">
-<link rel="stylesheet" href="/assets/css/style.css?v=20261203">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261222">
 </head>
 <body>
 
@@ -27,7 +27,7 @@
 
 <main class="wrap doc">
   <h1>下载 Android 版</h1>
-  <p class="updated">当前版本 <span data-app-version>v0.10.47</span> · arm64 · <span data-app-size>约 47 MB</span> · 适配 Android 8.0 及以上</p>
+  <p class="updated">当前版本 <span data-app-version>v0.11.0</span> · arm64 · <span data-app-size>约 36 MB</span> · 适配 Android 8.0 及以上</p>
 
   <nav class="toc" aria-label="本页导航">
     <a href="#steps">安装步骤</a>
@@ -43,9 +43,9 @@
       <h3 class="dl-card-title">泥龙课表 · 校园助手（App）</h3>
       <p class="dl-card-desc">免费、无广告、无需注册；课表与专注记录只存在你的手机上。</p>
       <div class="dl-specs">
-        <span data-app-version>v0.10.47</span>
+        <span data-app-version>v0.11.0</span>
         <span>arm64 APK</span>
-        <span data-app-size>约 47 MB</span>
+        <span data-app-size>约 36 MB</span>
         <span>Android 8.0+</span>
       </div>
       <div class="cta-row">
@@ -63,18 +63,18 @@
 
   <h2 id="steps">安装步骤</h2>
   <ol class="steps">
-    <li>点上面的「下载 APK」，等浏览器下载完成（约 47 MB，流量党注意）。</li>
+    <li>点上面的「下载 APK」，等浏览器下载完成（约 36 MB，流量党注意）。</li>
     <li>下载完成后点通知或文件打开。系统可能提示"禁止安装未知来源应用"，在弹窗里选择<strong>设置 → 允许来自此来源</strong>，然后再点安装。</li>
     <li>安装完成点「打开」。第一次启动会先放一份示例课表；校区和专业在「我的 → 设置」里改，它决定「空闲教室」默认落在哪个校区。</li>
     <li>到课表页点顶部提示条的「去导入」，选「打开教务网并导入」，登录后进到课表页点底部「导入这个页面」，示例课表就被替换成你自己的了。</li>
   </ol>
 
-  <h2 id="changelog">本次更新（<span data-app-version>v0.10.47</span>）</h2>
+  <h2 id="changelog">本次更新（<span data-app-version>v0.11.0</span>）</h2>
   <ul class="changelog-list">
-    <li><strong>全新青玉绿配色</strong>：主色升级为低饱和清透青玉 / 鼠尾草绿，浅色与深色模式都更耐看，桌面小组件与官网同步换新</li>
-    <li><strong>「今天」与「我的」焕新</strong>：今天页改为柔和雾面光晕头（消除生硬断层），我的页升级为雾面玻璃个人卡，浅色状态栏更清晰</li>
-    <li><strong>「设置」与「导入」极简重排</strong>：外观改为一行三段切换，常用专业可折叠，提醒细节按需展开，危险操作独立防误触</li>
-    <li><strong>丝滑交互与动效</strong>：全面统一至 Reanimated 4，专注圆环与进度条平滑推进，底栏图标居中且文字过渡自然</li>
+    <li><strong>川农统一认证三模直连</strong>：支持账号密码、短信验证码与微信扫码一键同步课表、考试与成绩，保留内置浏览器与离线截图 OCR 双兜底</li>
+    <li><strong>考试安排全链路融合</strong>：自动扩展第 19/20+ 考试周，考试红卡直显课表网格与桌面小组件，新增 30 天倒计时（临近显示小时级）、1 天/1 小时双重提醒与 <code>.ics</code> 导出</li>
+    <li><strong>成绩与排名升级</strong>：一键同步有效学分、初修必修排名与综合排名，自动补全姓名、专业与校区，部分失败不覆盖本地旧数据</li>
+    <li><strong>跟手翻周与细节打磨</strong>：课表重构为原生跟手水平翻周、粘性星期表头、实时时间红线与长按快捷菜单，新增本地脱敏诊断日志</li>
   </ul>
 
   <div class="note">
@@ -86,8 +86,9 @@
   <table>
     <thead><tr><th>版本</th><th>改动</th></tr></thead>
     <tbody>
+      <tr><td class="ver-col">v0.11.0</td><td>统一认证三模直连（密码 / 短信 / 微信扫码）+ 双兜底；考试安排深度融入课表（自动扩展 19/20+ 考试周）、桌面小组件、提醒与 .ics 导出；成绩与排名一键同步并自动补全个人信息；课表原生跟手翻周 + 粘性表头 + 实时红线 + 长按快捷菜单；新增本地脱敏诊断日志（安卓 58 / iOS build 14）。</td></tr>
       <tr><td class="ver-col">v0.10.47</td><td>全新青玉绿配色与官网同步；今天页雾面光晕头、我的页玻璃个人卡、设置与导入页极简重排；全端动效统一至 Reanimated 4（安卓 57 / iOS build 13）。</td></tr>
-      <tr><td class="ver-col">v0.10.47</td><td>关于页加上 APP 备案号（蜀ICP备2026071533号-2A，与网站备案 -1 分两行展示、可点去核验）；安卓 56 / iOS build 11，iOS 提审 App Store。</td></tr>
+      <tr><td class="ver-col">v0.10.46</td><td>关于页加上 APP 备案号（蜀ICP备2026071533号-2A，与网站备案 -1 分两行展示、可点去核验）；安卓 56 / iOS build 11，iOS 提审 App Store。</td></tr>
       <tr><td class="ver-col">v0.10.45</td><td>图标换成与备案一致的版本（浅绿卡片 + 校门/麦穗），今天页与关于页同步；桌面小组件刷新修复（回前台即重同步、按 kind 定向刷新）；安卓 55 / iOS build 10。</td></tr>
       <tr><td class="ver-col">v0.10.42</td><td>改名「泥龙课表」（App 名、小组件画廊、官网文案统一）；补齐 App Store 上架图标/文案/截图；安卓 52 / iOS build 6。</td></tr>
       <tr><td class="ver-col">v0.10.41</td><td>教务网导入漏课修复（同格两门课 / 分页续表 / 单双周标记，不再把课程信息表当课程）；课表「今天」隔夜自动刷新；iOS 小组件跨天换天与三种空态区分；iOS 出包加小组件图片尺寸体检；安卓 51 / iOS build 5。</td></tr>

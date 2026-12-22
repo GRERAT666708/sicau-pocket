@@ -10,7 +10,10 @@ struct WidgetCourse: Codable, Identifiable {
   var name: String
   var room: String
   var color: String
-  var id: String { name + time }
+  var kind: String?
+  var seat: String?
+  var isExam: Bool { kind == "exam" }
+  var id: String { (kind ?? "course") + name + time }
 }
 
 struct WidgetHighlight: Codable {
@@ -19,16 +22,32 @@ struct WidgetHighlight: Codable {
   var room: String
   var color: String
   var state: String
+  var kind: String?
+  var seat: String?
 }
 
-/// 小尺寸小组件要显示的那一两门课：正在上 / 下一节 / 再后面
+/// 小尺寸小组件要显示的那一两门日程：正在上 / 下一节 / 再后面（含考试）
 struct WidgetFocus: Codable, Identifiable {
   var time: String
   var name: String
   var room: String
   var color: String
   var state: String
-  var id: String { name + time }
+  var kind: String?
+  var seat: String?
+  var isExam: Bool { kind == "exam" }
+  var id: String { (kind ?? "course") + name + time }
+}
+
+struct WidgetUpcomingExam: Codable {
+  var name: String
+  var dateLabel: String
+  var time: String
+  var location: String
+  var seat: String
+  var daysLeft: Int
+  var urgencyLabel: String?
+  var label: String { urgencyLabel ?? "\(daysLeft)天后" }
 }
 
 struct WidgetPayload: Codable {
@@ -41,6 +60,7 @@ struct WidgetPayload: Codable {
   var more: Int
   var highlight: WidgetHighlight?
   var focus: [WidgetFocus]?
+  var upcomingExam: WidgetUpcomingExam?
   var done: Bool?
   var doneText: String?
   var emptyText: String?
@@ -123,9 +143,17 @@ struct CourseRow: View {
         .frame(width: 3)
       VStack(alignment: .leading, spacing: 1) {
         HStack(spacing: 5) {
+          if course.isExam {
+            Text("考")
+              .font(.system(size: 9, weight: .bold))
+              .foregroundStyle(Color.white)
+              .padding(.horizontal, 4)
+              .padding(.vertical, 1)
+              .background(Color(hex: "D9483B"), in: RoundedRectangle(cornerRadius: 4))
+          }
           Text(course.name)
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(p.ink)
+            .foregroundStyle(course.isExam ? Color(hex: "D9483B") : p.ink)
             .lineLimit(1)
           Spacer(minLength: 2)
           Text(course.time)
@@ -150,6 +178,9 @@ struct FocusRow: View {
   let p: Palette
 
   private var tag: String? {
+    if item.isExam {
+      return item.state == "class" ? "考试中" : "考试"
+    }
     switch item.state {
     case "class": return "正在上课"
     case "next": return "下一节"
@@ -264,20 +295,33 @@ struct MediumView: View {
       } else if let payload {
         if shown.isEmpty {
           EmptyState(text: payload.emptyText ?? "今天没课，好好休息", p: p)
+          if let exam = payload.upcomingExam {
+            Text("近期考试：\(exam.name) · \(exam.label)（\(exam.dateLabel)）")
+              .font(.system(size: 10, weight: .semibold))
+              .foregroundStyle(Color(hex: "D9483B"))
+              .lineLimit(1)
+          }
         } else {
           VStack(alignment: .leading, spacing: 5) {
             ForEach(shown) { CourseRow(course: $0, p: p) }
           }
           Spacer(minLength: 0)
           HStack {
-            Text(
-              payload.done == true
-                ? (payload.doneText ?? "今日课程已经上完了")
-                : (payload.more > 0 ? "还有 \(payload.more) 门" : "共 \(payload.courses.count) 门")
-            )
-              .font(.system(size: 10))
-              .foregroundStyle(p.faint)
-              .lineLimit(1)
+            if let exam = payload.upcomingExam, !shown.contains(where: { $0.isExam }) {
+              Text("近期考试：\(exam.name) · \(exam.label)")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color(hex: "D9483B"))
+                .lineLimit(1)
+            } else {
+              Text(
+                payload.done == true
+                  ? (payload.doneText ?? "今日课程已经上完了")
+                  : (payload.more > 0 ? "还有 \(payload.more) 门" : "共 \(payload.courses.count) 门")
+              )
+                .font(.system(size: 10))
+                .foregroundStyle(p.faint)
+                .lineLimit(1)
+            }
             Spacer()
             Text("刷新 \(payload.updatedAt)")
               .font(.system(size: 10))
@@ -355,6 +399,12 @@ struct SmallView: View {
           }
         } else {
           EmptyState(text: payload.emptyText ?? "今天没课，好好休息", p: p)
+          if let exam = payload.upcomingExam {
+            Text("考试：\(exam.name) · \(exam.label)")
+              .font(.system(size: 9.5, weight: .semibold))
+              .foregroundStyle(Color(hex: "D9483B"))
+              .lineLimit(1)
+          }
         }
       } else {
         NoDataState(title: "还没有课表数据", subtitle: "打开 App 同步一次就好", p: p)

@@ -3,8 +3,9 @@ import * as FileSystem from 'expo-file-system/legacy';
 
 import { reloadWidgets, widgetGroupPath, writeGroupWidgetJson } from '@/modules/widget-bridge';
 
-import { dayIndex, fmtHM, nowMinutes, weekdayCN } from '@/lib/date';
+import { dayIndex, fmtHM, nowMinutes, shanghaiDateParts, weekdayCN } from '@/lib/date';
 import { coursePalette } from '@/constants/theme';
+import { formatExamUrgency, getExams, getUpcomingExams, parseExamWindow, subscribeExams } from '@/lib/exams';
 import { periodEnd, periodStart } from '@/lib/periods';
 import { statusNow } from '@/lib/schedule';
 import { currentWeek, getState, subscribe, todayCourses } from '@/lib/store';
@@ -13,11 +14,18 @@ import { currentWeek, getState, subscribe, todayCourses } from '@/lib/store';
  * 桌面小组件的数据源。
  *
  * Android 小组件（AppWidget）跑在系统进程里，读不到 AsyncStorage；
- * 所以 App 每次数据变化时，把「今天要显示的课」序列化成 widget.json 写到应用私有目录，
+ * 所以 App 每次数据变化时，把「今天要显示的课 + 考试」序列化成 widget.json 写到应用私有目录，
  * 小组件读这个文件渲染（见 plugins/withScheduleWidget.js）。
  */
 
-export type WidgetCourse = { time: string; name: string; room: string; color: string };
+export type WidgetCourse = {
+  time: string;
+  name: string;
+  room: string;
+  color: string;
+  kind?: 'course' | 'exam';
+  seat?: string;
+};
 
 export type WidgetHighlight = {
   time: string;
@@ -25,21 +33,34 @@ export type WidgetHighlight = {
   room: string;
   color: string;
   state: 'class' | 'next';
+  kind?: 'course' | 'exam';
+  seat?: string;
 };
 
-/** 小尺寸小组件要显示的那一两门课：正在上 / 下一节 / 再后面 */
+/** 小尺寸小组件要显示的那一两门日程：正在上 / 下一节 / 再后面（含考试） */
 export type WidgetFocus = {
   time: string;
   name: string;
   room: string;
   color: string;
   state: 'class' | 'next' | 'later';
+  kind?: 'course' | 'exam';
+  seat?: string;
+};
+
+export type WidgetUpcomingExam = {
+  name: string;
+  dateLabel: string;
+  time: string;
+  location: string;
+  seat: string;
+  daysLeft: number;
+  urgencyLabel?: string;
 };
 
 export type WidgetPayload = {
   /**
-   * 数据格式版本。小组件侧会读它：比它能识别的版本新时显示「数据待更新」，
-   * 而不是解码失败后静默变成空课表。
+   * 数据格式版本。保持 1 并在扩展字段上全可选，确保老版本小组件也能安全解码。
    */
   payloadVersion: number;
   week: number;
@@ -49,16 +70,21 @@ export type WidgetPayload = {
   courses: WidgetCourse[];
   /** 超过小组件 6 行的部分，显示「还有 N 门」 */
   more: number;
-  /** 小尺寸小组件用：正在上 / 下一节课 */
+  /** 小尺寸小组件用：正在上 / 下一节课（或考试） */
   highlight?: WidgetHighlight;
   /** 小尺寸小组件最多显示两门，按「现在最相关」排序 */
   focus?: WidgetFocus[];
-  /** 今天的课全部上完了 */
+  /** 当天无考试、且未来 14 天内有考试时的倒计时摘要 */
+  upcomingExam?: WidgetUpcomingExam;
+  /** 今天的日程全部结束了 */
   done?: boolean;
   doneText?: string;
   emptyText?: string;
   updatedAt: string;
 };
+
+const EXAM_COLOR = '#D9483B';
+const UPCOMING_WINDOW_DAYS = 30;
 
 const FILE = `${FileSystem.documentDirectory ?? ''}widget.json`;
 
@@ -76,85 +102,132 @@ function pad2(n: number) {
   return `${n}`.padStart(2, '0');
 }
 
-export function buildWidgetPayload(): WidgetPayload {
+export function buildWidgetPayload(now = new Date()): WidgetPayload {
   const state = getState();
-  const now = new Date();
   const week = currentWeek(state.settings, now);
+  const shanghai = shanghaiDateParts(now);
   const day = weekdayCN(now);
   const entries = todayCourses(state.courses, dayIndex(now), week);
+  const nowMin = nowMinutes(now);
 
   const colorOf = (course: { colorIndex: number }) =>
     coursePalette[Math.abs(course.colorIndex) % coursePalette.length].fg;
 
-  const courses: WidgetCourse[] = entries.map((e) => ({
-    time: `${fmtHM(periodStart(e.slot.start))}-${fmtHM(periodEnd(e.slot.end))}`,
-    name: e.course.name,
-    room: e.slot.room ?? e.course.room ?? '',
-    color: colorOf(e.course),
+  const courseItems: { startMin: number; endMin: number; item: WidgetCourse }[] = entries.map((e) => ({
+    startMin: periodStart(e.slot.start),
+    endMin: periodEnd(e.slot.end),
+    item: {
+      time: `${fmtHM(periodStart(e.slot.start))}-${fmtHM(periodEnd(e.slot.end))}`,
+      name: e.course.name,
+      room: e.slot.room ?? e.course.room ?? '',
+      color: colorOf(e.course),
+      kind: 'course',
+    },
   }));
 
-  const status = statusNow(entries, nowMinutes());
+  const allExams = getExams().items ?? [];
+  const todayExamItems: { startMin: number; endMin: number; item: WidgetCourse }[] = [];
+  for (const exam of allExams) {
+    const win = parseExamWindow(exam.time);
+    if (!win || win.dateISO !== shanghai.iso) continue;
+    const loc = [exam.location, exam.seat ? `座${exam.seat}` : ''].filter(Boolean).join(' · ');
+    todayExamItems.push({
+      startMin: win.startMinutes,
+      endMin: win.endMinutes,
+      item: {
+        time: `${fmtHM(win.startMinutes)}-${fmtHM(win.endMinutes)}`,
+        name: exam.course,
+        room: loc,
+        color: EXAM_COLOR,
+        kind: 'exam',
+        seat: exam.seat || undefined,
+      },
+    });
+  }
+
+  // 当天考试优先置顶展示，同组按开始时间升序
+  todayExamItems.sort((a, b) => a.startMin - b.startMin);
+  courseItems.sort((a, b) => a.startMin - b.startMin);
+  const combined = [...todayExamItems, ...courseItems];
+  const courses: WidgetCourse[] = combined.map((x) => x.item);
+
+  const hasTodayExam = todayExamItems.length > 0;
+  let upcomingExam: WidgetUpcomingExam | undefined;
+  if (!hasTodayExam) {
+    const next = getUpcomingExams(allExams, now.getTime(), UPCOMING_WINDOW_DAYS).find((u) => u.daysLeft > 0);
+    if (next) {
+      const [, mo, dd] = next.window.dateISO.split('-').map(Number);
+      upcomingExam = {
+        name: next.exam.course,
+        dateLabel: `${mo}月${dd}日`,
+        time: `${fmtHM(next.window.startMinutes)}-${fmtHM(next.window.endMinutes)}`,
+        location: next.exam.location,
+        seat: next.exam.seat,
+        daysLeft: next.daysLeft,
+        urgencyLabel: formatExamUrgency(next.window, next.daysLeft, now.getTime()).replace(/\s+/g, ''),
+      };
+    }
+  }
+
+  const status = statusNow(entries, nowMin);
+  const activeExam = todayExamItems.find((e) => nowMin >= e.startMin && nowMin <= e.endMin);
+  const nextExam = todayExamItems.find((e) => nowMin < e.startMin);
+
   let emptyText = '今天没课，好好休息';
-  if (status.kind === 'class') {
+  if (activeExam) {
+    emptyText = `正在考试：${activeExam.item.name}`;
+  } else if (nextExam) {
+    emptyText = `今天有考试 ${fmtHM(nextExam.startMin)} 开始`;
+  } else if (status.kind === 'class') {
     emptyText = `正在上：${status.entry.course.name}`;
   } else if (status.kind === 'break') {
     emptyText = `下一节 ${fmtHM(periodStart(status.next.slot.start))} 开始`;
   }
 
-  const courseOf = (e: (typeof entries)[number]): WidgetCourse => ({
-    time: `${fmtHM(periodStart(e.slot.start))}-${fmtHM(periodEnd(e.slot.end))}`,
-    name: e.course.name,
-    room: e.slot.room ?? e.course.room ?? '',
-    color: colorOf(e.course),
-  });
+  // 今天最后一项日程结束时间
+  const lastEnd = combined.reduce((m, x) => Math.max(m, x.endMin), 0);
+  const done = combined.length > 0 && nowMin > lastEnd;
 
-  // 今天最后一节的下课时间：过了就算「今天的课程已经上完了」
-  const lastEnd = entries.reduce((m, e) => Math.max(m, periodEnd(e.slot.end)), 0);
-  const done = entries.length > 0 && nowMinutes() > lastEnd;
-
-  // 小尺寸要显示的那两门：正在上 + 下一节，或下一节 + 再下一节，或前两节
-  const cur =
-    status.kind === 'class' ? entries.indexOf(status.entry) : status.kind === 'break' ? entries.indexOf(status.next) : 0;
+  // 小尺寸要显示的那两项：当天考试优先，其次正在上/下一节
+  const remaining = combined.filter((x) => x.endMin >= nowMin);
   const focus: WidgetFocus[] = done
     ? []
-    : [cur, cur + 1]
-        .filter((i) => i >= 0 && i < entries.length)
-        .slice(0, 2)
-        .map((i, n) => ({
-          ...courseOf(entries[i]),
-          state: status.kind === 'class' ? (n === 0 ? 'class' : 'later') : status.kind === 'break' ? (n === 0 ? 'next' : 'later') : 'later',
-        }));
+    : remaining.slice(0, 2).map((x, idx) => ({
+        ...x.item,
+        state:
+          idx === 0
+            ? nowMin >= x.startMin && nowMin <= x.endMin
+              ? 'class'
+              : 'next'
+            : 'later',
+      }));
 
+  const highlightSource = focus[0];
   const highlight: WidgetHighlight | undefined =
-    status.kind === 'class'
+    highlightSource && (highlightSource.state === 'class' || highlightSource.state === 'next')
       ? {
-          time: `${fmtHM(periodStart(status.entry.slot.start))}-${fmtHM(periodEnd(status.entry.slot.end))}`,
-          name: status.entry.course.name,
-          room: status.entry.slot.room ?? status.entry.course.room ?? '',
-          color: colorOf(status.entry.course),
-          state: 'class',
+          time: highlightSource.time,
+          name: highlightSource.name,
+          room: highlightSource.room,
+          color: highlightSource.color,
+          state: highlightSource.state,
+          kind: highlightSource.kind,
+          seat: highlightSource.seat,
         }
-      : status.kind === 'break'
-        ? {
-            time: `${fmtHM(periodStart(status.next.slot.start))}-${fmtHM(periodEnd(status.next.slot.end))}`,
-            name: status.next.course.name,
-            room: status.next.slot.room ?? status.next.course.room ?? '',
-            color: colorOf(status.next.course),
-            state: 'next',
-          }
-        : undefined;
+      : undefined;
 
   return {
     payloadVersion: 1,
     week,
     day,
-    dateLabel: `${day} ${now.getMonth() + 1}月${now.getDate()}日`,
+    dateLabel: `${day} ${shanghai.month}月${shanghai.day}日`,
     courses,
-    more: Math.max(0, entries.length - 6),
+    more: Math.max(0, courses.length - 6),
     highlight,
     focus,
+    upcomingExam,
     done,
-    doneText: done ? '今日课程已经上完了' : undefined,
+    doneText: done ? (hasTodayExam ? '今日考试与课程已结束' : '今日课程已经上完了') : undefined,
     emptyText,
     updatedAt: `${pad2(now.getHours())}:${pad2(now.getMinutes())}`,
   };
@@ -162,7 +235,7 @@ export function buildWidgetPayload(): WidgetPayload {
 
 let lastWritten = '';
 
-/** 把当前课表写进小组件数据文件；内容没变就不写盘 */
+/** 把当前课表与考试写进小组件数据文件；内容没变就不写盘 */
 export async function syncWidget(force = false): Promise<void> {
   try {
     if (!FileSystem.documentDirectory) return;
@@ -190,7 +263,7 @@ export async function syncWidget(force = false): Promise<void> {
   }
 }
 
-/** 订阅 store，课表/设置一变就（防抖 800ms）刷新一次小组件数据 */
+/** 订阅 store 与 exams，课表/考试/设置一变就（防抖 800ms）刷新一次小组件数据 */
 export function startWidgetSync(): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   const schedule = () => {
@@ -200,15 +273,15 @@ export function startWidgetSync(): () => void {
     }, 800);
   };
   void syncWidget(true);
-  const unsubscribe = subscribe(schedule);
-  // 从后台回到前台也要重写一次：小组件里的「正在上课 / 下一节」是在写盘时算好的，
-  // 早上的 payload 到晚上还挂着就会显示错的课；App 常驻后台时 startWidgetSync 不会再跑。
+  const unsubscribeStore = subscribe(schedule);
+  const unsubscribeExams = subscribeExams(schedule);
   const appStateSub = AppState.addEventListener('change', (next) => {
     if (next === 'active') void syncWidget(true);
   });
   return () => {
     if (timer) clearTimeout(timer);
-    unsubscribe();
+    unsubscribeStore();
+    unsubscribeExams();
     appStateSub.remove();
   };
 }

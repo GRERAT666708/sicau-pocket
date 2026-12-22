@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { campusOfMajor } from './major';
 import { DEMO_COURSES } from './demo';
-import { isoDate, mondayOf } from './date';
+import { isoDate, weekNumber } from './date';
 import type { AppSettings, Course, FocusSession, SemesterArchive, User } from './types';
 
 const STORAGE_KEY = '@sicau-pocket/state/v1';
@@ -280,6 +280,5 @@ export function todayCourses(courses: Course[], dayIdx: number, week: number) {
 }
 
 export function currentWeek(settings: AppSettings, d = new Date()): number {
-  const ms = mondayOf(new Date(settings.termStart)).getTime();
-  return Math.floor((mondayOf(d).getTime() - ms) / (7 * 86400000)) + 1;
+  return weekNumber(settings.termStart, d);
 }

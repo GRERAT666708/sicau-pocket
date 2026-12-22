@@ -63,6 +63,37 @@ export function Screen({
   );
 }
 
+const INNER_CARD_KEYS = new Set<keyof ViewStyle>([
+  'gap',
+  'rowGap',
+  'columnGap',
+  'flexDirection',
+  'flexWrap',
+  'alignItems',
+  'alignContent',
+  'justifyContent',
+  'padding',
+  'paddingTop',
+  'paddingBottom',
+  'paddingLeft',
+  'paddingRight',
+  'paddingHorizontal',
+  'paddingVertical',
+  'paddingStart',
+  'paddingEnd',
+]);
+
+function splitCardStyle(style?: StyleProp<ViewStyle>): { outer: ViewStyle; inner: ViewStyle } {
+  const flat = (StyleSheet.flatten(style) ?? {}) as ViewStyle;
+  const outer: Record<string, unknown> = {};
+  const inner: Record<string, unknown> = { padding: spacing.lg };
+  for (const [k, v] of Object.entries(flat)) {
+    if (INNER_CARD_KEYS.has(k as keyof ViewStyle)) inner[k] = v;
+    else outer[k] = v;
+  }
+  return { outer: outer as ViewStyle, inner: inner as ViewStyle };
+}
+
 export function Card({
   children,
   style,
@@ -72,16 +103,16 @@ export function Card({
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
 }) {
-  const t = useTheme();
+  const { outer, inner } = splitCardStyle(style);
   if (onPress) {
     return (
-      <GlassPressable onPress={onPress} style={style} contentStyle={{ padding: spacing.lg }}>
+      <GlassPressable onPress={onPress} style={outer} contentStyle={inner}>
         {children}
       </GlassPressable>
     );
   }
   return (
-    <GlassSurface style={style} contentStyle={{ padding: spacing.lg }}>
+    <GlassSurface style={outer} contentStyle={inner}>
       {children}
     </GlassSurface>
   );
@@ -226,18 +257,21 @@ export function GhostButton({
   onPress,
   icon,
   style,
+  disabled,
 }: {
   label: string;
   onPress?: () => void;
   icon?: keyof typeof Ionicons.glyphMap;
   style?: StyleProp<ViewStyle>;
+  disabled?: boolean;
 }) {
   const t = useTheme();
   return (
     <PressScale
       scaleTo={0.97}
-      onPress={onPress}
-      style={style}
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
+      style={[style, disabled ? { opacity: 0.55 } : null]}
       contentStyle={{
         paddingVertical: 13,
         paddingHorizontal: 16,
@@ -249,8 +283,8 @@ export function GhostButton({
         backgroundColor: t.surfaceAlt,
       }}
     >
-      {icon ? <Ionicons name={icon} size={18} color={t.text} /> : null}
-      <Text style={{ color: t.text, fontSize: 15, fontWeight: '600' }}>{label}</Text>
+      {icon ? <Ionicons name={icon} size={18} color={disabled ? t.textTertiary : t.text} /> : null}
+      <Text style={{ color: disabled ? t.textTertiary : t.text, fontSize: 15, fontWeight: '600' }}>{label}</Text>
     </PressScale>
   );
 }

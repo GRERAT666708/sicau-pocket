@@ -18,10 +18,12 @@ import { statusNow } from '@/lib/schedule';
 import { focusSummary, todaySessions } from '@/lib/stats';
 import { useTheme } from '@/hooks/useTheme';
 import { loadEcard, type EcardBinding } from '@/lib/ecard';
+import { formatExamUrgency, getUpcomingExams, useExams } from '@/lib/exams';
 
 const QUICK = [
   { key: 'focus', label: '开始专注', icon: 'timer-outline' as const, color: '#2E8B6E', iconSize: 19 },
   { key: 'classroom', label: '空教室', icon: 'school-outline' as const, color: '#3E3A99', iconSize: 21 },
+  { key: 'exams', label: '考试', icon: 'document-text-outline' as const, color: '#B4532A', iconSize: 19 },
   { key: 'electricity', label: '电费', icon: 'flash-outline' as const, color: '#C97B2E', iconSize: 17 },
 ];
 
@@ -30,6 +32,7 @@ export default function TodayScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { settings, courses, sessions, user } = useAppState();
+  const { items: examItems } = useExams();
   const [now, setNow] = useState(() => new Date());
   const [ecard, setEcard] = useState<EcardBinding | null>(null);
   const [headerH, setHeaderH] = useState(300);
@@ -70,6 +73,8 @@ export default function TodayScreen() {
   const todayMinutes = stats.todayMinutes;
 
   const campus = effectiveCampus(settings);
+  const nextExams = useMemo(() => getUpcomingExams(examItems, now.getTime(), 30), [examItems, now]);
+  const nextExam = nextExams[0] ?? null;
 
   return (
     <AppBackground>
@@ -261,6 +266,7 @@ export default function TodayScreen() {
               key={q.key}
               onPress={() => {
                 if (q.key === 'focus') router.push('/focus');
+                else if (q.key === 'exams') router.push('/exams' as never);
                 else if (q.key === 'electricity' || q.key === 'ecard') router.push('/ecard');
                 else router.push(`/campus/${q.key}`);
               }}
@@ -288,6 +294,53 @@ export default function TodayScreen() {
 
 
         </Reveal>
+
+        {/* 近期考试倒计时卡片 */}
+        {nextExam ? (
+          <Reveal index={3}>
+            <View style={{ marginTop: spacing.lg }}>
+              <GlassPressable
+                onPress={() => router.push('/exams' as never)}
+                radiusValue={radius.md}
+                intensity={18}
+                contentStyle={{ paddingVertical: 14, paddingHorizontal: 14, width: '100%' }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', gap: 12 }}>
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 12,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: '#D9483B18',
+                    }}
+                  >
+                    <Ionicons name="document-text-outline" size={18} color="#D9483B" />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.text }} numberOfLines={1}>
+                      {nextExam.exam.course}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: t.textSecondary, marginTop: 2 }} numberOfLines={1}>
+                      {[
+                        nextExam.exam.time,
+                        nextExam.exam.location,
+                        nextExam.exam.seat ? `座${nextExam.exam.seat}` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                  <Badge
+                    text={formatExamUrgency(nextExam.window, nextExam.daysLeft, now.getTime())}
+                    tone={nextExam.daysLeft <= 2 ? 'warn' : 'primary'}
+                  />
+                </View>
+              </GlassPressable>
+            </View>
+          </Reveal>
+        ) : null}
 
         {/* 宿舍电费：数据来自「校园卡」页里的电费充值，房间记忆后自动带出 */}
         <Reveal index={3}>

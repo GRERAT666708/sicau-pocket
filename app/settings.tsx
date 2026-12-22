@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBackground } from '@/components/AppBackground';
@@ -10,6 +10,7 @@ import { radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { campusSourceText, effectiveCampus } from '@/lib/campusState';
 import { exportIcs, shareIcs } from '@/lib/ics';
+import { examWeekRange, useExams } from '@/lib/exams';
 import { CAMPUSES, MAJOR_SUGGESTIONS, campusOfMajor } from '@/lib/major';
 import {
   DEFAULT_REMINDER_LEAD,
@@ -102,6 +103,11 @@ export default function SettingsScreen() {
   const [icsNotice, setIcsNotice] = useState<string | null>(null);
   const [reminderNotice, setReminderNotice] = useState<string | null>(null);
   const [reminderBusy, setReminderBusy] = useState(false);
+  const { items: examItems } = useExams();
+  const detectedExamWeeks = useMemo(
+    () => examWeekRange(examItems, settings.termStart),
+    [examItems, settings.termStart],
+  );
   const [confirm, setConfirm] = useState<null | 'courses' | 'sessions' | 'all'>(null);
   const [major, setMajor] = useState(settings.major ?? '');
   const [termDate, setTermDate] = useState(settings.termStart);
@@ -335,6 +341,11 @@ export default function SettingsScreen() {
                 />
               </View>
             </View>
+            {detectedExamWeeks ? (
+              <Text style={{ fontSize: 11.5, color: t.primaryDark, lineHeight: 17 }}>
+                已检测到考试周范围：第 {detectedExamWeeks.minWeek}–{detectedExamWeeks.maxWeek} 周（课表页已自动允许翻到第 {Math.max(settings.totalWeeks, detectedExamWeeks.maxWeek)} 周）
+              </Text>
+            ) : null}
           </Card>
         </Reveal>
 
@@ -448,7 +459,12 @@ export default function SettingsScreen() {
                 if (icsBusy) return;
                 setIcsBusy(true);
                 setIcsNotice(null);
-                const res = await exportIcs({ termName: settings.termName, termStart: settings.termStart, courses });
+                const res = await exportIcs({
+                  termName: settings.termName,
+                  termStart: settings.termStart,
+                  courses,
+                  exams: examItems,
+                });
                 setIcsBusy(false);
                 if (res.ok) setIcsNotice(`已生成 ${res.events} 条日程，请在系统日历中确认导入。`);
                 else if (res.reason === 'no-courses') setIcsNotice('课表还是空的，先导入课表再导出。');
@@ -466,7 +482,12 @@ export default function SettingsScreen() {
                 if (shareBusy) return;
                 setShareBusy(true);
                 setIcsNotice(null);
-                const res = await shareIcs({ termName: settings.termName, termStart: settings.termStart, courses });
+                const res = await shareIcs({
+                  termName: settings.termName,
+                  termStart: settings.termStart,
+                  courses,
+                  exams: examItems,
+                });
                 setShareBusy(false);
                 if (res.ok) setIcsNotice(`已分享 ${res.events} 条日程。`);
                 else if (res.reason === 'no-courses') setIcsNotice('课表还是空的，先导入课表再分享。');
@@ -481,6 +502,13 @@ export default function SettingsScreen() {
               title="导入示例课表"
               subtitle="动物医学大一示例（8 门课）"
               onPress={() => actions.loadDemoCourses()}
+            />
+            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.border }} />
+            <ListRow
+              icon="bug-outline"
+              title="诊断日志（脱敏导出）"
+              subtitle="排查同步/登录问题，不含学号与密码"
+              onPress={() => router.push('/diag-log' as never)}
             />
           </Card>
           {icsNotice ? (

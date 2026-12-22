@@ -2,6 +2,7 @@ import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 
 import { hydrate, getState, subscribe } from '@/lib/store';
+import { getExams, hydrateExams, subscribeExams } from '@/lib/exams';
 import { syncWidget } from '@/lib/widgetSync';
 import { syncClassReminders } from '@/lib/reminders';
 
@@ -25,10 +26,11 @@ const INTERVAL_MINUTES = 30;
 TaskManager.defineTask(MAINTENANCE_TASK, async () => {
   try {
     await hydrate();
+    await hydrateExams();
     const { courses, settings } = getState();
     await syncWidget(true);
     if (settings.classReminder) {
-      await syncClassReminders(courses, settings);
+      await syncClassReminders(courses, settings, { exams: getExams().items });
     }
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
@@ -70,25 +72,31 @@ export function startReminderSync(): () => void {
 
   const run = () => {
     const { courses, settings } = getState();
+    const exams = getExams().items;
     const signature = JSON.stringify({
       n: courses.length,
       ids: courses.map((c) => `${c.id}:${c.slots.length}`).join(','),
+      en: exams.length,
+      eids: exams.map((e) => e.id).join(','),
       on: settings.classReminder === true,
       lead: settings.classReminderLead,
       start: settings.termStart,
     });
     if (signature === lastSignature) return;
     lastSignature = signature;
-    void syncClassReminders(courses, settings);
+    void syncClassReminders(courses, settings, { exams });
   };
 
   run();
-  const unsubscribe = subscribe(() => {
+  const debounce = () => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(run, 1200);
-  });
+  };
+  const unsubscribeStore = subscribe(debounce);
+  const unsubscribeExams = subscribeExams(debounce);
   return () => {
     if (timer) clearTimeout(timer);
-    unsubscribe();
+    unsubscribeStore();
+    unsubscribeExams();
   };
 }

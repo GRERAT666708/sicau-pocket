@@ -908,3 +908,79 @@ footer {
   .btn:hover, .btn:active, .card:hover, .shots figure:hover { transform: none; }
   .faq-body { transition: none; }
 }
+
+/* ---------- 首页优势对比表与致谢卡片 ---------- */
+.compare-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--card-glass);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow);
+}
+.compare-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+.compare-table th,
+.compare-table td {
+  text-align: left;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  line-height: 1.65;
+}
+.compare-table tbody tr:last-child td { border-bottom: 0; }
+.compare-table th {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-500);
+  background: var(--bg-soft);
+}
+.compare-table th.col-ours {
+  color: var(--accent);
+  background: var(--green-100);
+}
+.compare-table td.col-dim {
+  font-weight: 600;
+  color: var(--ink-900);
+  white-space: nowrap;
+  width: 140px;
+}
+.compare-table td.col-ours {
+  color: var(--ink-900);
+  background: color-mix(in srgb, var(--green-50) 70%, transparent);
+}
+.compare-table td.col-other {
+  color: var(--ink-500);
+  width: 34%;
+}
+.compare-table td strong { color: var(--accent); }
+
+.thanks-card { gap: 10px; }
+.thanks-card h3 { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.thanks-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--green-100);
+  border: 1px solid var(--pill-border);
+}
+.thanks-meta {
+  font-size: 13px;
+  color: var(--ink-300);
+  margin-top: auto;
+  padding-top: 8px;
+}
+.thanks-note {
+  margin-top: 16px;
+  font-size: 13.5px;
+  color: var(--ink-500);
+  line-height: 1.7;
+}

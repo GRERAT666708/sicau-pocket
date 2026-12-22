@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
 import { addDays, fmtHM, startOfDay, weekNumber } from '@/lib/date';
+import { getExams, parseExamWindow, type ExamItem } from '@/lib/exams';
 import { periodEnd, periodStart } from '@/lib/periods';
 import type { AppSettings, Course } from '@/lib/types';
 
@@ -121,6 +122,36 @@ export function buildReminderEvents(
   return out.slice(0, MAX_SCHEDULED);
 }
 
+/** 考前 1 天 + 考前 1 小时提醒（纯函数，方便单测） */
+export function buildExamReminderEvents(exams: ExamItem[], now = new Date()): ReminderEvent[] {
+  const leads: { minutes: number; label: string }[] = [
+    { minutes: 24 * 60, label: '明天考试' },
+    { minutes: 60, label: '1 小时后考试' },
+  ];
+  const out: ReminderEvent[] = [];
+  for (const exam of exams) {
+    const win = parseExamWindow(exam.time);
+    if (!win) continue;
+    for (const { minutes, label } of leads) {
+      const fireAt = new Date(win.startAt - minutes * 60_000);
+      if (fireAt.getTime() <= now.getTime() + 30_000) continue;
+      out.push({
+        fireAt,
+        title: `${label}：${exam.course}`,
+        body: [
+          `${fmtHM(win.startMinutes)}-${fmtHM(win.endMinutes)}`,
+          exam.location,
+          exam.seat ? `座位 ${exam.seat}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        key: `exam-${exam.id}-${minutes}`,
+      });
+    }
+  }
+  return out.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
+}
+
 export type ReminderSyncResult =
   | { ok: true; scheduled: number; lead: number }
   | { ok: false; reason: 'unsupported' | 'permission' | 'error'; message?: string };
@@ -154,7 +185,7 @@ async function ensureChannel(): Promise<void> {
 export async function syncClassReminders(
   courses: Course[],
   settings: AppSettings,
-  options: { requestPermission?: boolean } = {},
+  options: { requestPermission?: boolean; exams?: ExamItem[] } = {},
 ): Promise<ReminderSyncResult> {
   const N = notifications();
   if (!N) return { ok: false, reason: 'unsupported' };
@@ -172,7 +203,13 @@ export async function syncClassReminders(
 
   await ensureChannel();
 
-  const events = buildReminderEvents(courses, settings);
+  const examEvents = buildExamReminderEvents(options.exams ?? getExams().items);
+  const classEvents = buildReminderEvents(courses, settings);
+  // 考试提醒优先保留，再按时间合并并受 MAX_SCHEDULED 上限保护
+  const remainingSlots = Math.max(0, MAX_SCHEDULED - examEvents.length);
+  const events = [...examEvents, ...classEvents.slice(0, remainingSlots)].sort(
+    (a, b) => a.fireAt.getTime() - b.fireAt.getTime(),
+  );
   let scheduled = 0;
   for (const event of events) {
     try {
@@ -181,7 +218,7 @@ export async function syncClassReminders(
           title: event.title,
           body: event.body,
           sound: 'default',
-          data: { key: event.key, route: '/schedule' },
+          data: { key: event.key, route: event.key.startsWith('exam-') ? '/exams' : '/schedule' },
         },
         trigger: {
           type: N.SchedulableTriggerInputTypes.DATE,

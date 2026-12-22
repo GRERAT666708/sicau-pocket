@@ -92,10 +92,12 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
           views.setViewVisibility(ROWS[i], View.GONE)
         } else {
           val c = courses!!.getJSONObject(i)
+          val isExam = c.optString("kind", "course") == "exam"
+          val displayName = if (isExam) "[考] " + c.optString("name", "") else c.optString("name", "")
           views.setViewVisibility(ROWS[i], View.VISIBLE)
-          views.setTextViewText(ROW_NAMES[i], c.optString("name", ""))
+          views.setTextViewText(ROW_NAMES[i], displayName)
           views.setTextViewText(ROW_DETAILS[i], c.optString("time", "") + "  " + c.optString("room", ""))
-          val color = safeColor(c.optString("color", "#0E7A43"))
+          val color = safeColor(if (isExam) "#D9483B" else c.optString("color", "#0E7A43"))
           views.setTextColor(ROW_NAMES[i], color)
           views.setInt(ROW_BARS[i], "setBackgroundColor", color)
         }
@@ -110,8 +112,17 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
         views.setInt(ROW_BARS[0], "setBackgroundColor", safeColor("#C9D8CD"))
       }
 
+      val upcoming = json.optJSONObject("upcomingExam")
       val more = json.optInt("more", 0)
-      views.setTextViewText(R.id.widget_more, if (more > 0) "还有 " + more + " 门" else "")
+      val footerText = when {
+        upcoming != null -> {
+          val uLabel = upcoming.optString("urgencyLabel", "").ifEmpty { upcoming.optInt("daysLeft", 0).toString() + "天后" }
+          "近期考试：" + upcoming.optString("name", "") + " · " + uLabel
+        }
+        more > 0 -> "还有 " + more + " 门"
+        else -> ""
+      }
+      views.setTextViewText(R.id.widget_more, footerText)
       views
     } catch (e: Exception) {
       views.setTextViewText(R.id.widget_date, "川农口袋")
@@ -209,31 +220,41 @@ class ScheduleWidgetSmallProvider : AppWidgetProvider() {
         views.setViewVisibility(R.id.widget_small_state, android.view.View.GONE)
         for (i in 0 until shown) {
           val c = courses!!.getJSONObject(i)
-          val color = safeColor(c.optString("color", "#0E7A43"))
+          val isExam = c.optString("kind", "course") == "exam"
+          val displayName = if (isExam) "[考] " + c.optString("name", "") else c.optString("name", "")
+          val color = safeColor(if (isExam) "#D9483B" else c.optString("color", "#0E7A43"))
           val time = c.optString("time", "").substringBefore("-").trim()
           when (i) {
             0 -> {
               views.setTextViewText(R.id.widget_small_time1, time)
-              views.setTextViewText(R.id.widget_small_name1, c.optString("name", ""))
+              views.setTextViewText(R.id.widget_small_name1, displayName)
               views.setTextColor(R.id.widget_small_name1, color)
               views.setInt(R.id.widget_small_bar1, "setBackgroundColor", color)
             }
             1 -> {
               views.setTextViewText(R.id.widget_small_time2, time)
-              views.setTextViewText(R.id.widget_small_name2, c.optString("name", ""))
+              views.setTextViewText(R.id.widget_small_name2, displayName)
               views.setTextColor(R.id.widget_small_name2, color)
               views.setInt(R.id.widget_small_bar2, "setBackgroundColor", color)
             }
             else -> {
               views.setTextViewText(R.id.widget_small_time3, time)
-              views.setTextViewText(R.id.widget_small_name3, c.optString("name", ""))
+              views.setTextViewText(R.id.widget_small_name3, displayName)
               views.setTextColor(R.id.widget_small_name3, color)
               views.setInt(R.id.widget_small_bar3, "setBackgroundColor", color)
             }
           }
         }
         setRowsVisible(views, shown)
-        if (count > shown) {
+        val upcoming = json.optJSONObject("upcomingExam")
+        if (upcoming != null) {
+          val uLabel = upcoming.optString("urgencyLabel", "").ifEmpty { upcoming.optInt("daysLeft", 0).toString() + "天后" }
+          views.setTextViewText(
+            R.id.widget_small_more,
+            "考试：" + upcoming.optString("name", "") + " · " + uLabel
+          )
+          views.setViewVisibility(R.id.widget_small_more, android.view.View.VISIBLE)
+        } else if (count > shown) {
           views.setTextViewText(R.id.widget_small_more, "其他 " + (count - shown) + " 个")
           views.setViewVisibility(R.id.widget_small_more, android.view.View.VISIBLE)
         } else {

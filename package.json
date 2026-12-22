@@ -1,6 +1,6 @@
 {
   "name": "sicau-pocket",
-  "version": "0.10.47",
+  "version": "0.11.0",
   "description": "川农口袋 · 四川农业大学校园助手（iOS / Android）",
   "main": "expo-router/entry",
   "private": true,
@@ -18,6 +18,7 @@
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "crypto-js": "4.2.0",
     "expo": "~58.0.23",
     "expo-background-task": "58.0.13",
     "expo-blur": "58.0.5",
@@ -32,12 +33,14 @@
     "expo-linking": "~58.0.16",
     "expo-notifications": "58.1.9",
     "expo-router": "~58.0.30",
+    "expo-secure-store": "~58.0.4",
     "expo-sharing": "~58.0.23",
     "expo-splash-screen": "~58.0.13",
     "expo-status-bar": "~58.0.4",
     "expo-symbols": "~58.0.4",
     "expo-task-manager": "58.0.14",
     "expo-web-browser": "~58.0.7",
+    "qrcode-generator": "2.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -51,6 +54,8 @@
   },
   "devDependencies": {
     "@bacons/apple-targets": "5.0.0",
+    "@types/crypto-js": "4.2.2",
+    "@types/qrcode-generator": "1.0.6",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   }

@@ -9,15 +9,18 @@ import { useTheme } from '@/hooks/useTheme';
 
 const STORED = [
   '课表（课程、时段、周次、教室）',
+  '考试安排与成绩/排名快照（仅本机缓存）',
   '专注记录与番茄钟设置',
   '偏好设置（主题、学期、校区、专业、姓名）',
   '空闲教室缓存（教室列表 + 各教室整学期课表）',
+  '统一认证会话 Cookie（iOS Keychain / Android Keystore 加密存储）',
   '一卡通的 openid（用于在内嵌网页里打开学校页面）',
 ];
 
 const ONLINE = [
-  ['教务系统', 'jiaowu.sicau.edu.cn', '导入课表 / 成绩、抓教室课表（公开页面）'],
-  ['校园 VPN', 'webvpn.sicau.edu.cn', '校外访问教务时由它在中间转发'],
+  ['川农e认证', 'auth.sicau.edu.cn', '通过学校 WebVPN 完成账号密码 / 短信 / 微信扫码统一认证'],
+  ['教务系统', 'jiaowu.sicau.edu.cn', '同步课表、成绩与排名、考试安排、抓教室课表（公开页面）'],
+  ['校园 VPN', 'webvpn.sicau.edu.cn', '校外访问统一认证与教务时由它在中间转发'],
   ['一卡通服务', 'yktwechat.sicau.edu.cn', '余额、流水、电费充值（学校官方 H5）'],
   ['版本检查（本项目的静态站）', 'sicau-pocket.com', '取一份 version.json 判断有没有新版本；请求里不带设备信息、不带账号，失败也不影响任何功能'],
 ];
@@ -78,10 +81,10 @@ export default function PrivacyScreen() {
         <SectionTitle title="不收集 / 不上传" />
         <Card style={{ gap: 6 }}>
           {[
-            '不收集手机号、设备号、IMEI、位置',
+            '不收集位置、IMEI 或设备广告标识，不上传任何账号信息到开发者服务器',
             '不做行为统计、不接广告 SDK',
-            '教务与一卡通的密码不在 App 里输入、也不保存',
-            '一卡通 openid 只在打开学校网页时使用，不会发到其他地方',
+            '统一认证默认不保存密码；仅当你主动开启「记住密码」时，才加密存放在本机 Keychain / Keystore，可随时清除',
+            '一卡通 openid 与教务会话 Cookie 仅在直连学校系统时使用，不会发往任何第三方',
           ].map((item) => (
             <View key={item} style={{ flexDirection: 'row', gap: 8 }}>
               <Ionicons name="remove-circle-outline" size={15} color={t.textTertiary} style={{ marginTop: 2 }} />
