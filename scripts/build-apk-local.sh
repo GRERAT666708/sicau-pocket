@@ -33,7 +33,7 @@ for arg in "$@"; do
 done
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-WS="$(cd "$ROOT/.." && pwd)"
+WS="${SICAU_WS:-$(cd "$ROOT/.." && pwd)}"
 cd "$ROOT"
 
 export HOME="$WS/.home"
