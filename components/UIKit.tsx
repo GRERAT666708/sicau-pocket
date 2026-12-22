@@ -16,6 +16,7 @@ import { radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { AppBackground } from './AppBackground';
 import { GlassPressable, GlassSurface } from './Glass';
+import { PressScale } from './motion';
 
 export function Screen({
   children,
@@ -126,18 +127,18 @@ export function Chip({
   const bg = active ? (tone === 'primary' ? t.primary : t.primarySoft) : t.surfaceAlt;
   const fg = active ? (tone === 'primary' ? t.onPrimary : t.primary) : t.textSecondary;
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
-      style={({ pressed }) => ({
+      scaleTo={0.94}
+      contentStyle={{
         paddingHorizontal: 14,
         paddingVertical: 8,
         borderRadius: radius.pill,
         backgroundColor: bg,
-        opacity: pressed ? 0.7 : 1,
-      })}
+      }}
     >
       <Text style={{ fontSize: 13, fontWeight: active ? '600' : '500', color: fg }}>{label}</Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -169,15 +170,14 @@ export function PrimaryButton({
 }) {
   const t = useTheme();
   return (
-    <Pressable
+    <PressScale
+      haptic
+      scaleTo={0.975}
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [
+      style={[
         {
           borderRadius: radius.pill,
-          overflow: 'hidden',
-          opacity: pressed ? 0.9 : 1,
-          transform: [{ scale: pressed ? 0.985 : 1 }],
           shadowColor: t.primaryDark,
           shadowOpacity: disabled ? 0 : 0.32,
           shadowRadius: 18,
@@ -186,6 +186,7 @@ export function PrimaryButton({
         },
         style,
       ]}
+      contentStyle={{ borderRadius: radius.pill, overflow: 'hidden' }}
     >
       <LinearGradient
         colors={disabled ? [t.surfaceAlt, t.surfaceAlt] : [t.primary, t.primaryDark]}
@@ -216,7 +217,7 @@ export function PrimaryButton({
           </>
         )}
       </LinearGradient>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -233,26 +234,24 @@ export function GhostButton({
 }) {
   const t = useTheme();
   return (
-    <Pressable
+    <PressScale
+      scaleTo={0.97}
       onPress={onPress}
-      style={({ pressed }) => [
-        {
-          paddingVertical: 13,
-          paddingHorizontal: 16,
-          borderRadius: radius.md,
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexDirection: 'row',
-          gap: 8,
-          backgroundColor: t.surfaceAlt,
-          opacity: pressed ? 0.8 : 1,
-        },
-        style,
-      ]}
+      style={style}
+      contentStyle={{
+        paddingVertical: 13,
+        paddingHorizontal: 16,
+        borderRadius: radius.md,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexDirection: 'row',
+        gap: 8,
+        backgroundColor: t.surfaceAlt,
+      }}
     >
       {icon ? <Ionicons name={icon} size={18} color={t.text} /> : null}
       <Text style={{ color: t.text, fontSize: 15, fontWeight: '600' }}>{label}</Text>
-    </Pressable>
+    </PressScale>
   );
 }
 

@@ -33,7 +33,7 @@ for arg in "$@"; do
 done
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-WS="$(cd "$ROOT/.." && pwd)"
+WS="${SICAU_WS:-$(cd "$ROOT/.." && pwd)}"
 cd "$ROOT"
 
 export HOME="$WS/.home"
@@ -42,7 +42,7 @@ export GRADLE_USER_HOME="$WS/.gradle-home"
 export ANDROID_USER_HOME="$WS/android-user"
 export ANDROID_HOME="$WS/android-sdk"
 export ANDROID_SDK_ROOT="$WS/android-sdk"
-PY_BIN="${PY_BIN:-/Users/grerat/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3}"
+PY_BIN="${PY_BIN:-python3}"
 
 export PATH="$WS/tools/node/bin:$JAVA_HOME/bin:$WS/tools/gradle-9.4.1/bin:$PATH"
 

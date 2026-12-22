@@ -6,8 +6,8 @@ module.exports = (config) => ({
   deploymentTarget: '17.0',
   bundleIdentifier: '.widget',
   colors: {
-    $accent: '#10864A',
-    $widgetBackground: '#F4F7F3',
+    $accent: '#2E8B6E',
+    $widgetBackground: '#F3F7F5',
   },
   entitlements: {
     'com.apple.security.application-groups':

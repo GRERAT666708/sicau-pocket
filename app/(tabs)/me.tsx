@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useRef, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { StyleSheet, Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, ListRow, SectionTitle } from '@/components/UIKit';
 import { radius, spacing } from '@/constants/theme';
@@ -14,8 +13,8 @@ import { formatSize, useUpdate } from '@/lib/update';
 import { effectiveCampus } from '@/lib/campusState';
 import { useTheme } from '@/hooks/useTheme';
 import { AppBackground } from '@/components/AppBackground';
-import { GlassPressable } from '@/components/Glass';
-import { Reveal } from '@/components/motion';
+import { GlassPressable, GlassSurface } from '@/components/Glass';
+import { PressScale, Reveal } from '@/components/motion';
 
 const ROUTES: Record<string, Href> = {
   grades: '/grades',
@@ -33,7 +32,7 @@ const SERVICES: {
   iconSize?: number;
 }[] = [
   { key: 'electricity', label: '电费 · 一卡通', icon: 'flash-outline', color: '#C97B2E', hint: '余额 / 流水 / 充值', iconSize: 17 },
-  { key: 'classroom', label: '空闲教室', icon: 'school-outline', color: '#0E7A43', iconSize: 21, hint: '教务真实课表' },
+  { key: 'classroom', label: '空闲教室', icon: 'school-outline', color: '#2E8B6E', iconSize: 21, hint: '教务真实课表' },
   { key: 'grades', label: '成绩查询', icon: 'ribbon-outline', color: '#2F7A9A', iconSize: 19, hint: '从教务系统导入' },
   { key: 'calendar', label: '校历', icon: 'calendar-outline', color: '#8A5A2B', iconSize: 19, hint: '开学周次与作息' },
 ];
@@ -158,65 +157,65 @@ export default function MeScreen() {
         ]}
       />
 
-      <LinearGradient
-        colors={[t.primary, t.primaryDark]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ borderRadius: 22, padding: 18, marginTop: spacing.md }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <Reveal index={0}>
+        <GlassSurface style={{ marginTop: spacing.md }} contentStyle={{ padding: 18 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: 20,
+                backgroundColor: t.primarySoft,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: `${t.primary}26`,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ color: t.primary, fontSize: 24, fontWeight: '700' }}>{initial}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Text style={{ color: t.text, fontSize: 19, fontWeight: '700' }}>{name}</Text>
+                <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99, backgroundColor: t.primarySoft }}>
+                  <Text style={{ color: t.primary, fontSize: 10.5, fontWeight: '600' }}>{campus}校区</Text>
+                </View>
+              </View>
+              <Text style={{ color: t.textTertiary, fontSize: 12, marginTop: 5 }}>
+                {`四川农业大学 · 第 ${week} 教学周`}
+              </Text>
+            </View>
+            <PressScale
+              scaleTo={0.93}
+              onPress={() => router.push('/settings')}
+              contentStyle={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: t.surfaceAlt }}
+            >
+              <Text style={{ color: t.textSecondary, fontSize: 12, fontWeight: '600' }}>设置</Text>
+            </PressScale>
+          </View>
+
           <View
             style={{
-              width: 56,
-              height: 56,
-              borderRadius: 20,
-              backgroundColor: 'rgba(255,255,255,0.22)',
-              alignItems: 'center',
-              justifyContent: 'center',
+              flexDirection: 'row',
+              marginTop: 18,
+              paddingTop: 14,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: t.border,
             }}
           >
-            <Text style={{ color: '#fff', fontSize: 24, fontWeight: '700' }}>{initial}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ color: '#fff', fontSize: 19, fontWeight: '700' }}>{name}</Text>
-              <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.22)' }}>
-                <Text style={{ color: '#fff', fontSize: 10 }}>{campus}校区</Text>
+            {[
+              { label: '课程', value: courses.length },
+              { label: '教学周', value: `第 ${week} 周` },
+              { label: '专注次数', value: sessions.length },
+            ].map((s, i) => (
+              <View key={s.label} style={{ flex: 1, alignItems: i === 1 ? 'center' : i === 2 ? 'flex-end' : 'flex-start' }}>
+                <Text style={{ color: t.text, fontSize: 16, fontWeight: '700' }}>{s.value}</Text>
+                <Text style={{ color: t.textTertiary, fontSize: 10.5, marginTop: 2 }}>{s.label}</Text>
               </View>
-            </View>
-            <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 12, marginTop: 5 }}>
-              {`四川农业大学 · 第 ${week} 教学周`}
-            </Text>
+            ))}
           </View>
-          <Pressable
-            onPress={() => router.push('/settings')}
-            style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.2)' }}
-          >
-            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>设置</Text>
-          </Pressable>
-        </View>
-
-        <View
-          style={{
-            flexDirection: 'row',
-            marginTop: 18,
-            paddingTop: 14,
-            borderTopWidth: 1,
-            borderTopColor: 'rgba(255,255,255,0.18)',
-          }}
-        >
-          {[
-            { label: '课程', value: courses.length },
-            { label: '教学周', value: `第 ${week} 周` },
-            { label: '专注次数', value: sessions.length },
-          ].map((s, i) => (
-            <View key={s.label} style={{ flex: 1, alignItems: i === 1 ? 'center' : i === 2 ? 'flex-end' : 'flex-start' }}>
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{s.value}</Text>
-              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 10.5, marginTop: 2 }}>{s.label}</Text>
-            </View>
-          ))}
-        </View>
-      </LinearGradient>
+        </GlassSurface>
+      </Reveal>
 
       <Reveal index={1}>
       <View style={{ marginTop: spacing.lg }}>

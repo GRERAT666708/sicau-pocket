@@ -8,7 +8,7 @@ import { AppBackground } from '@/components/AppBackground';
 import { GlassPressable } from '@/components/Glass';
 import { Badge, Card, SectionTitle } from '@/components/UIKit';
 import { GuideCard } from '@/components/GuideCard';
-import { Reveal } from '@/components/motion';
+import { AnimatedProgressBar, Reveal } from '@/components/motion';
 import { courseColors, radius, spacing } from '@/constants/theme';
 import { formatCN, greeting, dayIndex, nowMinutes, weekdayCN, fmtHM } from '@/lib/date';
 import { periodEnd, periodStart, periodRangeText } from '@/lib/periods';
@@ -20,7 +20,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { loadEcard, type EcardBinding } from '@/lib/ecard';
 
 const QUICK = [
-  { key: 'focus', label: '开始专注', icon: 'timer-outline' as const, color: '#0E7A43', iconSize: 19 },
+  { key: 'focus', label: '开始专注', icon: 'timer-outline' as const, color: '#2E8B6E', iconSize: 19 },
   { key: 'classroom', label: '空教室', icon: 'school-outline' as const, color: '#3E3A99', iconSize: 21 },
   { key: 'electricity', label: '电费', icon: 'flash-outline' as const, color: '#C97B2E', iconSize: 17 },
 ];
@@ -86,11 +86,16 @@ export default function TodayScreen() {
           transform: [{ translateY: headerShift }],
         }}
       >
-      <View style={{ paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: 92 }}>
+      <View style={{ paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: 68 }}>
         <LinearGradient
-          colors={[t.primary, t.primaryDark, `${t.primaryDark}E6`, `${t.primaryDark}00`]}
-          locations={[0, 0.42, 0.7, 1]}
+          colors={
+            t.scheme === 'dark'
+              ? ['rgba(107,196,166,0.18)', 'rgba(107,196,166,0.06)', 'rgba(107,196,166,0)']
+              : ['rgba(46,139,110,0.15)', 'rgba(46,139,110,0.05)', 'rgba(46,139,110,0)']
+          }
+          locations={[0, 0.56, 1]}
           style={StyleSheet.absoluteFill}
+          pointerEvents="none"
         />
         <Animated.View style={{ opacity: headerTextFade }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -100,7 +105,7 @@ export default function TodayScreen() {
               style={{ width: 28, height: 28, borderRadius: 8 }}
               resizeMode="cover"
             />
-            <Text style={{ color: 'rgba(255,255,255,0.92)', fontSize: 13, fontWeight: '600', letterSpacing: 0.5 }}>
+            <Text style={{ color: t.textSecondary, fontSize: 13.5, fontWeight: '600', letterSpacing: 0.4 }}>
               泥龙课表
             </Text>
           </View>
@@ -112,32 +117,32 @@ export default function TodayScreen() {
               paddingHorizontal: 10,
               paddingVertical: 5,
               borderRadius: 99,
-              backgroundColor: 'rgba(255,255,255,0.16)',
+              backgroundColor: t.primarySoft,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: `${t.primary}22`,
             }}
           >
-            <Ionicons name="location" size={11} color="#fff" />
-            <Text style={{ color: '#fff', fontSize: 11.5 }}>{campus}校区</Text>
+            <Ionicons name="location" size={11} color={t.primary} />
+            <Text style={{ color: t.primary, fontSize: 11.5, fontWeight: '600' }}>{campus}校区</Text>
           </View>
         </View>
 
         <View>
-          <Text style={{ color: '#fff', fontSize: 23, fontWeight: '700', marginTop: 20, letterSpacing: 0.2 }}>
+          <Text style={{ color: t.text, fontSize: 24, fontWeight: '700', marginTop: 18, letterSpacing: 0.2 }}>
             {greeting(now)}，{settings.userName || user?.name ? `${settings.userName || user?.name}同学` : '同学'}
           </Text>
-          <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12.5, marginTop: 7 }}>
+          <Text style={{ color: t.textTertiary, fontSize: 12.5, marginTop: 6 }}>
             {formatCN(now)} {weekdayCN(now)} · 第 {week} 教学周
           </Text>
         </View>
         </Animated.View>
-        {/* 绿色自身在底部渐隐到透明，直接露出页面底色，不需要再叠一层底色渐变 */}
-
       </View>
       </Animated.View>
 
       <Animated.ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
-          paddingTop: Math.max(80, headerH - 34),
+          paddingTop: Math.max(80, headerH - 42),
           paddingHorizontal: spacing.lg,
           paddingBottom: 130,
         }}
@@ -182,9 +187,13 @@ export default function TodayScreen() {
                   </Text>
                 </View>
               </View>
-              <View style={{ height: 6, borderRadius: 3, backgroundColor: t.surfaceAlt, marginTop: 16, overflow: 'hidden' }}>
-                <View style={{ height: 6, width: `${Math.round(status.progress * 100)}%`, backgroundColor: t.primary, borderRadius: 3 }} />
-              </View>
+              <AnimatedProgressBar
+                progress={status.progress}
+                height={6}
+                trackColor={t.surfaceAlt}
+                fillColor={t.primary}
+                style={{ marginTop: 16 }}
+              />
               <Text style={{ fontSize: 11.5, color: t.textTertiary, marginTop: 8 }}>
                 已进行 {Math.round(status.progress * 100)}% · 还剩 {status.leftMinutes} 分钟
               </Text>

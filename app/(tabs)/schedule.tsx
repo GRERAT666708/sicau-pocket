@@ -7,6 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBackground } from '@/components/AppBackground';
 import { GuideCard } from '@/components/GuideCard';
+import { useReducedMotion } from '@/components/motion';
 import { Card, PrimaryButton } from '@/components/UIKit';
 import { courseColors, radius, spacing } from '@/constants/theme';
 import { dayIndex, formatMD, isoDate, weekDates } from '@/lib/date';
@@ -55,10 +56,15 @@ export default function ScheduleScreen() {
   // 新学期还没开学时 rawWeek 会是负数，钳到第 1 周避免出现「第 -13 周」
   const thisWeek = Math.min(Math.max(rawWeek, 1), settings.totalWeeks);
   const [week, setWeek] = useState(thisWeek);
-  // 翻周时给网格一个方向性位移：往右翻从 +24 滑回，往左翻从 -24 滑回
+  // 翻周时给网格一个方向性位移 + 柔和淡入：往右翻从 +24 滑回，往左翻从 -24 滑回
+  const reduced = useReducedMotion();
   const weekDir = useRef(1);
   const slideX = useSharedValue(0);
-  const slideStyle = useAnimatedStyle(() => ({ transform: [{ translateX: slideX.value }] }));
+  const slideOpacity = useSharedValue(1);
+  const slideStyle = useAnimatedStyle(() => ({
+    opacity: slideOpacity.value,
+    transform: [{ translateX: slideX.value }],
+  }));
   const goWeek = (next: number, dir: number) => {
     const clamped = Math.min(Math.max(next, 1), settings.totalWeeks);
     if (clamped === week) return;
@@ -72,10 +78,17 @@ export default function ScheduleScreen() {
   }, [settings.termStart, thisWeek]);
 
   useEffect(() => {
+    if (reduced) {
+      slideX.value = 0;
+      slideOpacity.value = 1;
+      return;
+    }
     const from = weekDir.current * 24;
     slideX.value = from;
+    slideOpacity.value = 0.72;
     slideX.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) });
-  }, [week]);
+    slideOpacity.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+  }, [reduced, slideOpacity, slideX, week]);
 
   const dates = useMemo(() => weekDates(settings.termStart, week), [settings.termStart, week]);
   const today = dayIndex(now);
