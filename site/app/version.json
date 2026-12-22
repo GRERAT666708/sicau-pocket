@@ -1,0 +1,14 @@
+{
+  "version": "0.10.46",
+  "versionCode": 56,
+  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.10.46.apk",
+  "fallbackUrl": "https://sicau-pocket.com/download.html",
+  "size": 50715302,
+  "sha256": "4b304d1db68818a760ddd0f56be6c949fae401ba705d6bf97b7f2d3e8a48ca58",
+  "md5": "c7b86771b4dc379dc06e9a7cf350cba4",
+  "releasedAt": "2026-11-30",
+  "minimumVersionCode": 55,
+  "notes": [
+    "关于页显示 APP 备案号（蜀ICP备2026071533号-2A）；图标与备案一致；桌面小组件回前台即刷新。"
+  ]
+}

@@ -1,0 +1,43 @@
+name: deploy-site
+
+# 把 site/ 同步到阿里云 OSS（Bucket: sicau-pocket-site）
+# 需要在仓库 Settings → Secrets 里配置：
+#   OSS_ACCESS_KEY_ID / OSS_ACCESS_KEY_SECRET（建议用只授权该 Bucket 的 RAM 子账号）
+#   OSS_ENDPOINT（例如 oss-cn-hangzhou.aliyuncs.com）
+#   OSS_BUCKET（例如 sicau-pocket-site）
+# 没有配置这些 secrets 时工作流会直接跳过，不会报红。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - '.github/workflows/deploy-site.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.OSS_ACCESS_KEY_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ossutil
+        run: |
+          curl -sSL https://gosspublic.alicdn.com/ossutil/1.7.19/ossutil64 -o /usr/local/bin/ossutil
+          chmod +x /usr/local/bin/ossutil
+
+      - name: Configure ossutil
+        run: |
+          ossutil config -e "${{ secrets.OSS_ENDPOINT }}" \
+            -i "${{ secrets.OSS_ACCESS_KEY_ID }}" \
+            -k "${{ secrets.OSS_ACCESS_KEY_SECRET }}" -L CH
+
+      - name: Sync site/
+        run: |
+          ossutil sync ./site/ "oss://${{ secrets.OSS_BUCKET }}/" --delete -f
+
+      - name: Fix APK content-type
+        run: |
+          ossutil set-meta "oss://${{ secrets.OSS_BUCKET }}/apk/sicau-pocket-latest.apk" \
+            Content-Type:application/vnd.android.package-archive -f || true
