@@ -5,7 +5,7 @@
 - 官网：<https://sicau-pocket.com/>
 - 下载页：<https://sicau-pocket.com/download.html>
 - 隐私政策：<https://sicau-pocket.com/privacy.html>
-- 当前版本：`v0.10.47`（iOS build `12` / Android versionCode `57`）
+- 当前版本：`v0.10.47`（iOS build `13` / Android versionCode `57`）
 
 产品思路参考了郑州大学的开源项目 [ZZUPocket](https://github.com/3beuml/ZZUPocket)，按川农的作息、学期和校园服务重新设计。
 
