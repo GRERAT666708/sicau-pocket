@@ -1,9 +1,10 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
+import { DUR, SPRING, useReducedMotion } from '@/components/motion';
 import { radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -73,8 +74,10 @@ export function GlassSurface({
 }
 
 /**
- * 可点的玻璃卡片：按下时轻微缩放（弹性回弹）+ 触点涟漪高光 + 一层短暂"结霜"过渡。
- * 涟漪用一张放大的白色圆片模拟，配合 scale/opacity 动画，比纯透明度变化更有"玻璃被按下"的质感。
+ * 可点的玻璃卡片：纯 Reanimated 4 UI 线程驱动。
+ *
+ * 按下时轻微缩放（弹性回弹）+ 顶部高光柔亮一层；
+ * 零 setState、零 SVG 渐变重建，快速连点依然保持 60/120Hz 丝滑。
  */
 export function GlassPressable({
   children,
@@ -96,99 +99,45 @@ export function GlassPressable({
   disabled?: boolean;
 }) {
   const t = useTheme();
-  const scale = React.useRef(new Animated.Value(1)).current;
-  const glow = React.useRef(new Animated.Value(0)).current;
-  const ripple = React.useRef(new Animated.Value(0)).current;
-  const [point, setPoint] = React.useState({ x: 0, y: 0, id: 0 });
-  const [box, setBox] = React.useState({ w: 0, h: 0 });
-  const [diameter, setDiameter] = React.useState(160);
+  const reduced = useReducedMotion();
   const dark = t.scheme === 'dark';
-  const gradId = React.useId().replace(/:/g, '');
 
-  const pressIn = (e: any) => {
-    const { locationX, locationY } = e?.nativeEvent ?? {};
-    const x = locationX ?? box.w / 2;
-    const y = locationY ?? box.h / 2;
-    // 涟漪从触点扩散到最远的那个角，半径才能刚好盖住整张卡
-    const far = Math.max(
-      Math.hypot(x, y),
-      Math.hypot(box.w - x, y),
-      Math.hypot(x, box.h - y),
-      Math.hypot(box.w - x, box.h - y),
-    );
-    setDiameter(Math.max(120, Math.round(far * 2)));
-    setPoint((p) => ({ x, y, id: p.id + 1 }));
-    ripple.setValue(0);
-    Animated.parallel([
-      Animated.spring(scale, { toValue: 0.965, useNativeDriver: true, speed: 45, bounciness: 0 }),
-      Animated.timing(glow, { toValue: 1, duration: 110, useNativeDriver: true }),
-      Animated.timing(ripple, { toValue: 1, duration: 620, useNativeDriver: true }),
-    ]).start();
+  const scale = useSharedValue(1);
+  const glow = useSharedValue(0);
+
+  const scaleStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: glow.value,
+  }));
+
+  const pressIn = () => {
+    if (disabled) return;
+    if (!reduced) scale.value = withSpring(0.968, SPRING.press);
+    glow.value = withTiming(1, { duration: 110 });
   };
 
   const pressOut = () => {
-    Animated.parallel([
-      Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 8 }),
-      Animated.timing(glow, { toValue: 0, duration: 260, useNativeDriver: true }),
-    ]).start();
+    if (!reduced) scale.value = withSpring(1, SPRING.normal);
+    glow.value = withTiming(0, { duration: DUR.base });
   };
 
   return (
-    <Animated.View style={[{ transform: [{ scale }] }, style]}>
+    <Animated.View style={[scaleStyle, style]}>
       <Pressable onPress={onPress} onPressIn={pressIn} onPressOut={pressOut} disabled={disabled}>
         <GlassSurface radiusValue={radiusValue} intensity={intensity} strong={strong}>
-          <View
-            pointerEvents="none"
-            style={StyleSheet.absoluteFill}
-            onLayout={(e) => {
-              const { width, height } = e.nativeEvent.layout;
-              if (Math.abs(width - box.w) > 1 || Math.abs(height - box.h) > 1) {
-                setBox({ w: width, h: height });
-              }
-            }}
-          />
           <View style={contentStyle}>{children}</View>
-          <Animated.View
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { opacity: glow }]}
-          >
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, glowStyle]}>
             <LinearGradient
               colors={
                 dark
                   ? ['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.03)', 'rgba(255,255,255,0)']
-                  : ['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.04)', 'rgba(255,255,255,0)']
+                  : ['rgba(255,255,255,0.34)', 'rgba(255,255,255,0.05)', 'rgba(255,255,255,0)']
               }
               style={StyleSheet.absoluteFill}
             />
-          </Animated.View>
-          <Animated.View
-            key={point.id}
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              left: point.x - diameter / 2,
-              top: point.y - diameter / 2,
-              width: diameter,
-              height: diameter,
-              opacity: ripple.interpolate({
-                inputRange: [0, 0.18, 1],
-                outputRange: [0, dark ? 0.16 : 0.36, 0],
-              }),
-              transform: [
-                { scale: ripple.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) },
-              ],
-            }}
-          >
-            <Svg width={diameter} height={diameter}>
-              <Defs>
-                <RadialGradient id={gradId} cx="50%" cy="50%" r="50%">
-                  <Stop offset="0" stopColor="#FFFFFF" stopOpacity={dark ? 0.42 : 0.8} />
-                  <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity={dark ? 0.16 : 0.32} />
-                  <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
-                </RadialGradient>
-              </Defs>
-              <Circle cx={diameter / 2} cy={diameter / 2} r={diameter / 2} fill={`url(#${gradId})`} />
-            </Svg>
           </Animated.View>
         </GlassSurface>
       </Pressable>

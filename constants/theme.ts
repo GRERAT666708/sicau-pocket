@@ -18,7 +18,7 @@ export type Theme = {
   accentSoft: string;
   danger: string;
   shadow: string;
-  /** 背景渐变（自下而上由浅到深） */
+  /** 背景渐变（自上而下柔和渐层） */
   bgGradient: [string, string, string];
   /** 玻璃材质底色（叠在模糊层上，半透明） */
   glassTint: string;
@@ -32,52 +32,52 @@ export type Theme = {
 
 const light: Theme = {
   scheme: 'light',
-  bg: '#F4F7F3',
-  bgSoft: '#E9F0E9',
+  bg: '#F3F7F5',
+  bgSoft: '#E7EFEA',
   surface: '#FFFFFF',
-  surfaceAlt: '#EEF3ED',
-  text: '#12201A',
-  textSecondary: '#4A5A50',
-  textTertiary: '#637569',
-  border: '#E2EAE2',
-  primary: '#0E7A43',
-  primaryDark: '#0A5C33',
-  primarySoft: '#E1F2E7',
+  surfaceAlt: '#EBF1EE',
+  text: '#14221D',
+  textSecondary: '#465A53',
+  textTertiary: '#647972',
+  border: '#DDE7E2',
+  primary: '#2E8B6E',
+  primaryDark: '#226D56',
+  primarySoft: '#E2F0EB',
   onPrimary: '#FFFFFF',
   accent: '#C97B2E',
   accentSoft: '#FBEDDC',
   danger: '#C0443B',
-  shadow: 'rgba(18, 48, 30, 0.08)',
-  bgGradient: ['#F8FCF9', '#EFF6F0', '#E4EFE7'],
-  glassTint: 'rgba(255, 255, 255, 0.70)',
-  glassBorder: 'rgba(255, 255, 255, 0.85)',
-  glassHighlight: 'rgba(255, 255, 255, 0.75)',
-  glassStrong: 'rgba(255, 255, 255, 0.84)',
+  shadow: 'rgba(18, 46, 38, 0.08)',
+  bgGradient: ['#F7FBFA', '#EEF5F2', '#E4EEEA'],
+  glassTint: 'rgba(255, 255, 255, 0.72)',
+  glassBorder: 'rgba(255, 255, 255, 0.88)',
+  glassHighlight: 'rgba(255, 255, 255, 0.78)',
+  glassStrong: 'rgba(255, 255, 255, 0.86)',
 };
 
 const dark: Theme = {
   scheme: 'dark',
-  bg: '#0E1411',
-  bgSoft: '#131C16',
-  surface: '#17211B',
-  surfaceAlt: '#1E2A22',
-  text: '#ECF3ED',
-  textSecondary: '#A9BDAD',
-  textTertiary: '#8AA095',
-  border: '#28352C',
-  primary: '#5BC98C',
-  primaryDark: '#3EA96F',
-  primarySoft: '#1B3626',
-  onPrimary: '#06210F',
+  bg: '#0E1513',
+  bgSoft: '#131C19',
+  surface: '#17221E',
+  surfaceAlt: '#1E2C27',
+  text: '#ECF3F0',
+  textSecondary: '#A8BDB6',
+  textTertiary: '#869F96',
+  border: '#273630',
+  primary: '#6BC4A6',
+  primaryDark: '#4DA88A',
+  primarySoft: '#19322A',
+  onPrimary: '#082018',
   accent: '#E3A25E',
   accentSoft: '#33261A',
   danger: '#E07A72',
   shadow: 'rgba(0, 0, 0, 0.45)',
-  bgGradient: ['#101815', '#0C1310', '#070B09'],
-  glassTint: 'rgba(30, 44, 36, 0.66)',
+  bgGradient: ['#111917', '#0D1412', '#080D0B'],
+  glassTint: 'rgba(28, 42, 37, 0.66)',
   glassBorder: 'rgba(255, 255, 255, 0.14)',
-  glassHighlight: 'rgba(255, 255, 255, 0.18)',
-  glassStrong: 'rgba(26, 38, 31, 0.88)',
+  glassHighlight: 'rgba(255, 255, 255, 0.16)',
+  glassStrong: 'rgba(24, 36, 32, 0.88)',
 };
 
 export const themes: Record<ColorScheme, Theme> = { light, dark };
@@ -101,7 +101,7 @@ export const spacing = {
 
 /** 课程色板：浅色底 + 深色前景，深色模式下自动降饱和 */
 export const coursePalette: { bg: string; fg: string; darkBg: string; darkFg: string }[] = [
-  { bg: '#DCEFE3', fg: '#0B5C33', darkBg: '#1C3B2A', darkFg: '#9BE3B9' },
+  { bg: '#DCEEE7', fg: '#216852', darkBg: '#1B382F', darkFg: '#9ADCC6' },
   { bg: '#FBE7D3', fg: '#8A4B12', darkBg: '#3B2A19', darkFg: '#F0C48F' },
   { bg: '#E4E3F7', fg: '#3E3A99', darkBg: '#2A2745', darkFg: '#C2BEF5' },
   { bg: '#FADDE3', fg: '#9A2F47', darkBg: '#3D1F27', darkFg: '#F3A8B8' },

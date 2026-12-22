@@ -93,8 +93,8 @@ struct Palette {
       ? LinearGradient(colors: [Color(hex: "18211C"), Color(hex: "121814")], startPoint: .top, endPoint: .bottom)
       : LinearGradient(colors: [Color.white, Color(hex: "F4F7F3")], startPoint: .top, endPoint: .bottom)
   }
-  var pill: Color { scheme == .dark ? Color(hex: "1B3626") : Color(hex: "E1F2E7") }
-  var brand: Color { scheme == .dark ? Color(hex: "3FCB84") : Color(hex: "10864A") }
+  var pill: Color { scheme == .dark ? Color(hex: "19322A") : Color(hex: "E2F0EB") }
+  var brand: Color { scheme == .dark ? Color(hex: "6BC4A6") : Color(hex: "2E8B6E") }
 }
 
 struct DatePill: View {

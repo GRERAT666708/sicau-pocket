@@ -2,27 +2,27 @@
    纯静态，无构建、无外部依赖、无第三方脚本（App Store 审核友好） */
 
 :root {
-  --green-900: #0d3d28;
-  --green-800: #125036;
-  --green-700: #176b47;
-  --green-600: #1b7f53;
-  --green-500: #22a066;
-  --green-100: #e6f3ec;
-  --green-50: #f2f9f5;
+  --green-900: #163b30;
+  --green-800: #226d56;
+  --green-700: #2e8b6e;
+  --green-600: #399a7b;
+  --green-500: #4fb091;
+  --green-100: #e2f0eb;
+  --green-50: #f3f7f5;
 
-  --ink-900: #14201a;
-  --ink-700: #33443b;
-  --ink-500: #5d6f65;
-  --ink-300: #85968d;
-  --line: #e3ece7;
-  --line-strong: #cddbd3;
+  --ink-900: #14221d;
+  --ink-700: #364b43;
+  --ink-500: #5c716a;
+  --ink-300: #849992;
+  --line: #dde7e2;
+  --line-strong: #c7d6cf;
 
   --bg: #ffffff;
-  --bg-soft: #f6faf7;
+  --bg-soft: #f5f9f7;
   --card: #ffffff;
   --card-glass: rgba(255, 255, 255, 0.84);
-  --card-border: rgba(204, 222, 212, 0.82);
-  --card-border-hover: rgba(34, 160, 102, 0.36);
+  --card-border: rgba(199, 214, 207, 0.82);
+  --card-border-hover: rgba(46, 139, 110, 0.34);
   --glass-highlight: rgba(255, 255, 255, 0.92);
   --nav-bg: rgba(255, 255, 255, 0.78);
   --nav-bg-scrolled: rgba(255, 255, 255, 0.9);
@@ -33,23 +33,23 @@
   --btn-bg-hover: var(--green-800);
   --btn-fg: #ffffff;
   --btn-highlight: rgba(255, 255, 255, 0.22);
-  --pill-border: rgba(23, 107, 71, 0.16);
-  --badge-border: rgba(23, 107, 71, 0.12);
+  --pill-border: rgba(46, 139, 110, 0.16);
+  --badge-border: rgba(46, 139, 110, 0.12);
   --code-bg: var(--green-50);
   --dl-card-bg: linear-gradient(145deg, #ffffff 0%, var(--green-50) 100%);
 
-  --hero-glow-a: #e2f2e9;
-  --hero-glow-b: #eef8f2;
-  --hero-orb: rgba(34, 160, 102, 0.18);
+  --hero-glow-a: #e2f0eb;
+  --hero-glow-b: #eff6f4;
+  --hero-orb: rgba(46, 139, 110, 0.15);
   --shot-glow-from: var(--green-500);
   --shot-glow-to: var(--green-800);
 
-  --shadow: 0 1px 2px rgba(16, 40, 28, 0.04), 0 8px 24px rgba(16, 40, 28, 0.055);
-  --shadow-hover: 0 2px 6px rgba(16, 40, 28, 0.05), 0 16px 34px rgba(16, 40, 28, 0.09);
-  --shadow-nav: 0 8px 26px rgba(16, 40, 28, 0.065);
-  --shadow-btn: 0 6px 18px rgba(23, 107, 71, 0.22);
-  --shadow-btn-hover: 0 10px 24px rgba(23, 107, 71, 0.28);
-  --shadow-shot: 0 4px 12px rgba(16, 40, 28, 0.06), 0 20px 44px rgba(16, 40, 28, 0.11);
+  --shadow: 0 1px 2px rgba(18, 46, 38, 0.04), 0 8px 24px rgba(18, 46, 38, 0.055);
+  --shadow-hover: 0 2px 6px rgba(18, 46, 38, 0.05), 0 16px 34px rgba(18, 46, 38, 0.09);
+  --shadow-nav: 0 8px 26px rgba(18, 46, 38, 0.065);
+  --shadow-btn: 0 6px 18px rgba(46, 139, 110, 0.22);
+  --shadow-btn-hover: 0 10px 24px rgba(46, 139, 110, 0.28);
+  --shadow-shot: 0 4px 12px rgba(18, 46, 38, 0.06), 0 20px 44px rgba(18, 46, 38, 0.11);
 
   --radius-lg: 22px;
   --radius-md: 16px;
@@ -62,40 +62,40 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ink-900: #eef4f0;
-    --ink-700: #cbd8d0;
-    --ink-500: #9eb3a8;
-    --ink-300: #879d92;
-    --line: #24362d;
-    --line-strong: #324a3e;
+    --ink-900: #ecf3f0;
+    --ink-700: #cbd8d3;
+    --ink-500: #9eb3ac;
+    --ink-300: #869f96;
+    --line: #273630;
+    --line-strong: #324a42;
 
-    --bg: #0d1512;
-    --bg-soft: #111b16;
-    --card: #15221c;
-    --card-glass: rgba(21, 34, 28, 0.84);
+    --bg: #0e1513;
+    --bg-soft: #111b18;
+    --card: #17221e;
+    --card-glass: rgba(23, 34, 30, 0.84);
     --card-border: rgba(255, 255, 255, 0.1);
-    --card-border-hover: rgba(91, 201, 140, 0.34);
+    --card-border-hover: rgba(107, 196, 166, 0.34);
     --glass-highlight: rgba(255, 255, 255, 0.08);
-    --nav-bg: rgba(13, 21, 18, 0.78);
-    --nav-bg-scrolled: rgba(13, 21, 18, 0.9);
+    --nav-bg: rgba(14, 21, 19, 0.78);
+    --nav-bg-scrolled: rgba(14, 21, 19, 0.9);
 
-    --green-100: #173324;
-    --green-50: #12261c;
-    --accent: #5bc98c;
-    --accent-hover: #74d69f;
-    --btn-bg: #1d8556;
-    --btn-bg-hover: #239b65;
+    --green-100: #19322a;
+    --green-50: #132520;
+    --accent: #6bc4a6;
+    --accent-hover: #84d4b9;
+    --btn-bg: #2e8b6e;
+    --btn-bg-hover: #399a7b;
     --btn-highlight: rgba(255, 255, 255, 0.16);
-    --pill-border: rgba(91, 201, 140, 0.24);
-    --badge-border: rgba(91, 201, 140, 0.18);
-    --code-bg: #172820;
-    --dl-card-bg: linear-gradient(145deg, #17261f 0%, #122019 100%);
+    --pill-border: rgba(107, 196, 166, 0.24);
+    --badge-border: rgba(107, 196, 166, 0.18);
+    --code-bg: #172822;
+    --dl-card-bg: linear-gradient(145deg, #172621 0%, #12201b 100%);
 
-    --hero-glow-a: #143020;
-    --hero-glow-b: #102419;
-    --hero-orb: rgba(91, 201, 140, 0.13);
-    --shot-glow-from: #228758;
-    --shot-glow-to: #0d3a25;
+    --hero-glow-a: #163028;
+    --hero-glow-b: #10231d;
+    --hero-orb: rgba(107, 196, 166, 0.13);
+    --shot-glow-from: #2e8b6e;
+    --shot-glow-to: #13392d;
 
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.42), 0 10px 28px rgba(0, 0, 0, 0.38);
     --shadow-hover: 0 2px 8px rgba(0, 0, 0, 0.5), 0 16px 36px rgba(0, 0, 0, 0.48);

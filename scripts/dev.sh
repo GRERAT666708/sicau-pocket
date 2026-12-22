@@ -13,8 +13,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WS="$(cd "$ROOT/.." && pwd)"
 SDK="$WS/android-sdk"
-NODE_DIR="/Users/grerat/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin"
-PNPM="/Users/grerat/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/pnpm/bin/pnpm.cjs"
+PNPM_BIN="${PNPM_BIN:-$(command -v pnpm || true)}"
 AVD_NAME="${AVD_NAME:-sicau}"
 PORT="${EXPO_PORT:-8081}"
 
@@ -78,8 +77,13 @@ if [ "$START_METRO" = "1" ]; then
     cd "$ROOT"
     METRO_ARGS=(exec expo start --port "$PORT")
     [ "$CLEAR" = "1" ] && METRO_ARGS+=("--clear")
-    HOME="$ROOT/.home" PATH="$NODE_DIR:$PATH" \
-      nohup node "$PNPM" "${METRO_ARGS[@]}" >"$LOG" 2>&1 &
+    if [ -n "$PNPM_BIN" ]; then
+      HOME="$ROOT/.home" nohup "$PNPM_BIN" "${METRO_ARGS[@]}" >"$LOG" 2>&1 &
+    else
+      METRO_ARGS=(expo start --port "$PORT")
+      [ "$CLEAR" = "1" ] && METRO_ARGS+=("--clear")
+      HOME="$ROOT/.home" nohup npx "${METRO_ARGS[@]}" >"$LOG" 2>&1 &
+    fi
     echo $! >"$WS/.dev-metro.pid"
     echo -n "→ 等 Metro 起来"
     for i in $(seq 1 60); do
@@ -124,6 +128,6 @@ cat <<EOF
      全部关掉:      ./scripts/stop-dev.sh
 
    手机上看（不用模拟器）
-     node $PNPM exec expo start   # 然后用 Expo Go 扫二维码
+     npx expo start   # 然后用 Expo Go 扫二维码
 
 EOF

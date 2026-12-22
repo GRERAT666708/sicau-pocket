@@ -55,3 +55,6 @@ android-user/
 
 # 含个人信息的截图（本地保留）
 docs/screenshots/private/
+
+# App Store 上架素材与备案资料（仅本地保留，不进仓库）
+docs/appstore/

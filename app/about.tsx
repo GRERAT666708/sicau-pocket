@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppBackground } from '@/components/AppBackground';
+import { PressScale, Reveal } from '@/components/motion';
 import { Badge, Card, GhostButton, ListRow, SectionTitle } from '@/components/UIKit';
 import { spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -55,83 +57,103 @@ export default function AboutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ paddingTop: insets.top + 6, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={{ padding: 6 }}>
-          <Ionicons name="chevron-back" size={22} color={t.text} />
-        </Pressable>
-        <Text style={{ fontSize: 17, fontWeight: '700', color: t.text }}>关于</Text>
+    <AppBackground watermark={false}>
+      <View
+        style={{
+          paddingTop: insets.top + 8,
+          paddingHorizontal: spacing.md,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+        }}
+      >
+        <PressScale
+          onPress={() => router.back()}
+          scaleTo={0.9}
+          contentStyle={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: t.surfaceAlt,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name="chevron-back" size={20} color={t.text} />
+        </PressScale>
+        <Text style={{ fontSize: 18, fontWeight: '700', color: t.text }}>关于</Text>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
-        <View style={{ alignItems: 'center', paddingVertical: spacing.lg }}>
-          <Image
-            source={require('../assets/images/icon.png')}
-            style={{ width: 84, height: 84, borderRadius: 20 }}
-            resizeMode="cover"
-          />
-          <Text style={{ fontSize: 20, fontWeight: '700', color: t.text, marginTop: 14 }}>泥龙课表</Text>
-          <Text style={{ fontSize: 12, color: t.textTertiary, marginTop: 4 }}>{`四川农业大学校园助手 · v${APP_VERSION}`}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-            <Badge text="iOS · Android · Web" />
-            <Badge text="MIT" />
-          </View>
-        </View>
-
-        <Card>
-          <Text style={{ fontSize: 13, color: t.textSecondary, lineHeight: 21 }}>
-            一个为川农同学做的轻量校园 App：查课表、算空闲、记专注、看电费和饭卡。
-            参考了开源项目 ZZUPocket 的产品思路，用 Expo + React Native 重写。
-            {'\n\n'}
-            iOS 与 Android 都能装（另有 Web 版可在浏览器打开）。iOS 版目前通过 TestFlight 分发，
-            安装包与安卓共用同一套 Expo + React Native 代码，界面与数据完全一致。
-          </Text>
-        </Card>
-
-        <View style={{ marginTop: spacing.xl }}>
-          <SectionTitle title="功能" />
-          <Card style={{ paddingVertical: 6 }}>
-            {FEATURES.map((f, i) => (
-              <View key={f.title}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-                  <View
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 12,
-                      backgroundColor: t.primarySoft,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Ionicons name={f.icon} size={17} color={t.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: t.text }}>{f.title}</Text>
-                    <Text style={{ fontSize: 11.5, color: t.textTertiary, marginTop: 2 }}>{f.desc}</Text>
-                  </View>
-                </View>
-                {i < FEATURES.length - 1 ? <View style={{ height: 1, backgroundColor: t.border }} /> : null}
-              </View>
-            ))}
-          </Card>
-        </View>
-
-        <View style={{ marginTop: spacing.xl }}>
-          <SectionTitle title="隐私" />
-          <Card>
-            <Text style={{ fontSize: 12.5, color: t.textSecondary, lineHeight: 20 }}>
-              所有课程、专注记录与个人设置都保存在本机（AsyncStorage），不会上传。
-              登录都在学校自己的网页里完成，App 不接触密码。
-            </Text>
-            <GhostButton
-              label="查看完整隐私说明"
-              icon="shield-checkmark-outline"
-              onPress={() => router.push('/privacy')}
-              style={{ marginTop: 10 }}
+        <Reveal index={0}>
+          <View style={{ alignItems: 'center', paddingVertical: spacing.lg }}>
+            <Image
+              source={require('../assets/images/icon.png')}
+              style={{ width: 84, height: 84, borderRadius: 20 }}
+              resizeMode="cover"
             />
+            <Text style={{ fontSize: 20, fontWeight: '700', color: t.text, marginTop: 14 }}>泥龙课表</Text>
+            <Text style={{ fontSize: 12, color: t.textTertiary, marginTop: 4 }}>{`四川农业大学校园助手 · v${APP_VERSION}`}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              <Badge text="iOS · Android" />
+              <Badge text="MIT" />
+            </View>
+          </View>
+
+          <Card>
+            <Text style={{ fontSize: 13, color: t.textSecondary, lineHeight: 20 }}>
+              专为川农同学打造的轻量校园 App：查课表、算空闲、记专注、看电费与饭卡，参考 ZZUPocket 思路使用 Expo + React Native 构建。
+            </Text>
           </Card>
-        </View>
+        </Reveal>
+
+        <Reveal index={1}>
+          <View style={{ marginTop: spacing.xl }}>
+            <SectionTitle title="核心模块" />
+            <Card style={{ paddingVertical: 6 }}>
+              {FEATURES.map((f, i) => (
+                <View key={f.title}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 12,
+                        backgroundColor: t.primarySoft,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Ionicons name={f.icon} size={17} color={t.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '600', color: t.text }}>{f.title}</Text>
+                      <Text style={{ fontSize: 11.5, color: t.textTertiary, marginTop: 2 }}>{f.desc}</Text>
+                    </View>
+                  </View>
+                  {i < FEATURES.length - 1 ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.border }} /> : null}
+                </View>
+              ))}
+            </Card>
+          </View>
+        </Reveal>
+
+        <Reveal index={2}>
+          <View style={{ marginTop: spacing.xl }}>
+            <SectionTitle title="隐私" />
+            <Card>
+              <Text style={{ fontSize: 12.5, color: t.textSecondary, lineHeight: 20 }}>
+                所有课程、专注记录与个人设置仅保存在本机，登录均在学校官方网页内完成，App 不接触密码。
+              </Text>
+              <GhostButton
+                label="查看完整隐私说明"
+                icon="shield-checkmark-outline"
+                onPress={() => router.push('/privacy')}
+                style={{ marginTop: 10 }}
+              />
+            </Card>
+          </View>
+        </Reveal>
 
         <View style={{ marginTop: spacing.xl }}>
           <SectionTitle title="版本" />
@@ -237,6 +259,6 @@ export default function AboutScreen() {
           本项目为个人学习作品，与四川农业大学官方无关{'\n'}如涉及数据接口，请遵守学校相关管理规定
         </Text>
       </ScrollView>
-    </View>
+    </AppBackground>
   );
 }

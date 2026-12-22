@@ -3,16 +3,16 @@
 # 依赖：.home/asc/ 下的 App Store Connect API Key、已导入的签名 keychain
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-H="$ROOT/.home"
+H="${SICAU_HOME:-$ROOT/.home}"
 KEYCHAIN="${SICAU_KEYCHAIN:-/tmp/sicau-signing.keychain-db}"
 PROFILE_NAME="${SICAU_PROFILE:-SICAU Pocket AppStore}"
 WIDGET_BUNDLE="io.github.grerat666708.sicaupocket.widget"
 WIDGET_PROFILE_NAME="${SICAU_WIDGET_PROFILE:-SICAU Widget AppStore}"
 TEAM="${SICAU_TEAM:-HV6N28UTVZ}"
 BUNDLE="io.github.grerat666708.sicaupocket"
-KEY_PATH="$H/asc/AuthKey_4GN64G2L6M.p8"
-KEY_ID="4GN64G2L6M"
-ISSUER="f2348b7f-4036-4629-a67e-94555025cb8a"
+KEY_PATH="${SICAU_ASC_KEY_PATH:-$H/asc/AuthKey_4GN64G2L6M.p8}"
+KEY_ID="${SICAU_ASC_KEY_ID:-4GN64G2L6M}"
+ISSUER="${SICAU_ASC_ISSUER:-f2348b7f-4036-4629-a67e-94555025cb8a}"
 UPLOAD="${1:-}"
 VERSION="$(python3 -c "import json;print(json.load(open('$ROOT/app.json'))['expo']['version'])")"
 BUILD_NUM="$(python3 -c "import json;print(json.load(open('$ROOT/app.json'))['expo']['ios']['buildNumber'])")"
@@ -53,9 +53,8 @@ echo "==> ipa CFBundleVersion=$ACTUAL (expect $BUILD_NUM)"
 if [ "$ACTUAL" != "$BUILD_NUM" ]; then echo "ERROR: build number mismatch, abort"; exit 3; fi
 
 # 小组件资源体检：WidgetKit 归档时对图片有像素上限（约小组件尺寸的 2 倍：
-# medium 756.8×328，面积 ≈248230）。超了的话 archive / export / 上传都不报错，
-# 但桌面上永远只显示系统占位骨架（build 3 就是这么发出去的）。
-# 这里在归档产物上直接拦掉。
+# medium 756.8×328，面积 ≈248230）。超了的话 archive / export / 上传都不会报错，
+# 但桌面上只会显示系统占位骨架，因此这里在归档产物上直接拦截。
 MAX_AREA=248230
 MAX_DIM=756
 ASSETS_CAR="$H/build/app.xcarchive/Products/Applications/app.app/PlugIns/SicauWidget.appex/Assets.car"

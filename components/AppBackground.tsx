@@ -35,7 +35,7 @@ export function AppBackground({
         <View style={styles.watermarkWrap} pointerEvents="none">
           <Image
             source={t.scheme === 'dark' ? EMBLEM_DARK : EMBLEM_LIGHT}
-            style={[styles.watermark, { opacity: 0.07 }]}
+            style={[styles.watermark, { opacity: t.scheme === 'dark' ? 0.045 : 0.07 }]}
           />
         </View>
       ) : null}
