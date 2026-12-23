@@ -333,6 +333,15 @@ export async function shareIcs(options: IcsOptions): Promise<IcsExportResult> {
   }
 }
 
+export async function shareSingleExamIcs(exam: ExamItem): Promise<IcsExportResult> {
+  return shareIcs({
+    termName: `考试-${exam.course}`,
+    termStart: '',
+    courses: [],
+    exams: [exam],
+  });
+}
+
 /**
  * 写文件并尝试用系统日历打开。
  * 安卓/鸿蒙：ACTION_VIEW + text/calendar，让用户自己选日历 App 导入；

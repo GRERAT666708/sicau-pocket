@@ -21,10 +21,10 @@ import { loadEcard, type EcardBinding } from '@/lib/ecard';
 import { formatExamUrgency, getUpcomingExams, useExams } from '@/lib/exams';
 
 const QUICK = [
-  { key: 'focus', label: '开始专注', icon: 'timer-outline' as const, color: '#2E8B6E', iconSize: 19 },
-  { key: 'classroom', label: '空教室', icon: 'school-outline' as const, color: '#3E3A99', iconSize: 21 },
-  { key: 'exams', label: '考试', icon: 'document-text-outline' as const, color: '#B4532A', iconSize: 19 },
-  { key: 'electricity', label: '电费', icon: 'flash-outline' as const, color: '#C97B2E', iconSize: 17 },
+  { key: 'focus', label: '开始专注', icon: 'timer-outline' as const, color: '#2E8B6E', darkColor: '#6ED1AE', iconSize: 19 },
+  { key: 'classroom', label: '空教室', icon: 'school-outline' as const, color: '#3E3A99', darkColor: '#ABA7FF', iconSize: 21 },
+  { key: 'exams', label: '考试', icon: 'document-text-outline' as const, color: '#B4532A', darkColor: '#FF9E7A', iconSize: 19 },
+  { key: 'electricity', label: '电费', icon: 'flash-outline' as const, color: '#B66A1E', darkColor: '#F0B06A', iconSize: 17 },
 ];
 
 export default function TodayScreen() {
@@ -261,7 +261,9 @@ export default function TodayScreen() {
 
         <Reveal index={2}>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: spacing.lg }}>
-          {QUICK.map((q) => (
+          {QUICK.map((q) => {
+            const tint = t.scheme === 'dark' ? q.darkColor : q.color;
+            return (
             <GlassPressable
               key={q.key}
               onPress={() => {
@@ -282,14 +284,15 @@ export default function TodayScreen() {
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: `${q.color}18`,
+                  backgroundColor: `${tint}22`,
                 }}
               >
-                <Ionicons name={q.icon} size={q.iconSize ?? 18} color={q.color} />
+                <Ionicons name={q.icon} size={q.iconSize ?? 18} color={tint} />
               </View>
               <Text style={{ fontSize: 11.5, color: t.text, fontWeight: '500' }}>{q.label}</Text>
             </GlassPressable>
-          ))}
+            );
+          })}
         </View>
 
 
@@ -313,10 +316,10 @@ export default function TodayScreen() {
                       borderRadius: 12,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: '#D9483B18',
+                      backgroundColor: t.dangerSoft,
                     }}
                   >
-                    <Ionicons name="document-text-outline" size={18} color="#D9483B" />
+                    <Ionicons name="document-text-outline" size={18} color={t.danger} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.text }} numberOfLines={1}>
@@ -359,11 +362,11 @@ export default function TodayScreen() {
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: '#C97B2E18',
+                  backgroundColor: t.accentSoft,
                   marginRight: 12,
                 }}
               >
-                <Ionicons name="flash-outline" size={17} color="#C97B2E" />
+                <Ionicons name="flash-outline" size={17} color={t.accent} />
               </View>
               <Text style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: '700', color: t.text }} numberOfLines={1}>
                 宿舍电费

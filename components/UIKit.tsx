@@ -323,7 +323,7 @@ export function ListRow({
             width: 34,
             height: 34,
             borderRadius: 11,
-            backgroundColor: danger ? '#FBE7E5' : t.surfaceAlt,
+            backgroundColor: danger ? t.dangerSoft : t.surfaceAlt,
             alignItems: 'center',
             justifyContent: 'center',
           }}

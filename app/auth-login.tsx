@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,9 +18,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBackground } from '@/components/AppBackground';
-import { PressScale } from '@/components/motion';
+import { PressScale, useReducedMotion } from '@/components/motion';
 import { QrCodeSvg } from '@/components/QrCodeSvg';
 import { Badge, Card, GhostButton, PrimaryButton } from '@/components/UIKit';
 import { radius, spacing } from '@/constants/theme';
@@ -27,6 +29,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useSicauAuthUser } from '@/lib/authHooks';
 import { sicauAcademic } from '@/lib/sicauAcademic';
 import {
+  normalizeCaptchaInput,
   sicauAuth,
   SicauAuthError,
   type CaptchaChallenge,
@@ -49,6 +52,7 @@ export default function AuthLoginScreen() {
   // 账号密码
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [rememberPassword, setRememberPassword] = useState(false);
   const [hasSavedCreds, setHasSavedCreds] = useState(false);
 
@@ -56,6 +60,9 @@ export default function AuthLoginScreen() {
   const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null);
   const [captchaInput, setCaptchaInput] = useState('');
   const [loadingCaptcha, setLoadingCaptcha] = useState(false);
+  const [captchaShakeKey, setCaptchaShakeKey] = useState(0);
+  const captchaLoadedRef = useRef(false);
+  const captchaReqSeqRef = useRef(0);
 
   // 短信登录
   const [phone, setPhone] = useState('');
@@ -82,18 +89,36 @@ export default function AuthLoginScreen() {
     sicauAuth.stopWechatLogin();
   }, []);
 
-  const refreshCaptcha = useCallback(async () => {
+  const refreshCaptcha = useCallback(async (opts?: { preserveError?: boolean; force?: boolean }) => {
+    const seq = (captchaReqSeqRef.current += 1);
     setLoadingCaptcha(true);
-    setError(null);
+    if (!opts?.preserveError) setError(null);
     setCaptchaInput('');
     try {
-      const next = await sicauAuth.fetchCaptcha();
-      setCaptcha(next);
+      const next = await sicauAuth.fetchCaptcha(undefined, { force: opts?.force });
+      if (seq === captchaReqSeqRef.current) {
+        setCaptcha(next);
+        captchaLoadedRef.current = true;
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : '验证码加载失败，请重试');
+      if (seq === captchaReqSeqRef.current && !opts?.preserveError) {
+        setError(err instanceof Error ? err.message : '验证码加载失败，请重试');
+      }
     } finally {
-      setLoadingCaptcha(false);
+      if (seq === captchaReqSeqRef.current) {
+        setLoadingCaptcha(false);
+      }
     }
+  }, []);
+
+  const handleCaptchaTextChange = useCallback((raw: string) => {
+    const normalized = normalizeCaptchaInput(raw);
+    setCaptchaInput((prev) => {
+      if (prev.length < 4 && normalized.length === 4) {
+        void Haptics.selectionAsync().catch(() => {});
+      }
+      return normalized;
+    });
   }, []);
 
   useEffect(() => {
@@ -111,10 +136,13 @@ export default function AuthLoginScreen() {
     if (currentUser) return;
     if (mode === 'password' || mode === 'sms') {
       stopWechatPolling();
-      if (!captcha) void refreshCaptcha();
+      if (!captchaLoadedRef.current) {
+        captchaLoadedRef.current = true;
+        void refreshCaptcha();
+      }
     }
     return () => stopWechatPolling();
-  }, [mode, currentUser, stopWechatPolling, refreshCaptcha, captcha]);
+  }, [mode, currentUser, stopWechatPolling, refreshCaptcha]);
 
   useEffect(() => {
     if (cooldownUntil <= Date.now()) return;
@@ -218,9 +246,15 @@ export default function AuthLoginScreen() {
       }
       setNotice('登录成功，现在可一键同步课表、成绩与考试');
     } catch (err) {
-      setError(err instanceof Error ? err.message : '登录失败');
+      const msg = err instanceof Error ? err.message : '登录失败';
       if (err instanceof SicauAuthError && err.code === 'invalid_captcha') {
-        void refreshCaptcha();
+        setError(`${msg}，已为你刷新验证码`);
+        setCaptchaShakeKey((k) => k + 1);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+        void refreshCaptcha({ preserveError: true, force: true });
+        setTimeout(() => captchaInputRef.current?.focus(), 120);
+      } else {
+        setError(msg);
       }
     } finally {
       setBusy(false);
@@ -245,9 +279,14 @@ export default function AuthLoginScreen() {
       setNowTs(Date.now());
       setNotice('短信验证码已发送，请注意查收');
     } catch (err) {
-      setError(err instanceof Error ? err.message : '短信发送失败');
+      const msg = err instanceof Error ? err.message : '短信发送失败';
       if (err instanceof SicauAuthError && err.code === 'invalid_captcha') {
-        void refreshCaptcha();
+        setError(`${msg}，已为你刷新验证码`);
+        setCaptchaShakeKey((k) => k + 1);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+        void refreshCaptcha({ preserveError: true, force: true });
+      } else {
+        setError(msg);
       }
     } finally {
       setBusy(false);
@@ -282,6 +321,7 @@ export default function AuthLoginScreen() {
     stopWechatPolling();
     sicauAcademic.clearCache();
     await sicauAuth.logout();
+    captchaLoadedRef.current = false;
     setCaptcha(null);
     setCaptchaInput('');
     setSmsCode('');
@@ -405,53 +445,92 @@ export default function AuthLoginScreen() {
               <Card style={{ gap: 12 }}>
                 {mode === 'password' ? (
                   <>
-                    <TextInput
-                      placeholder="学号 / 统一认证账号"
-                      placeholderTextColor={t.textTertiary}
-                      value={username}
-                      onChangeText={setUsername}
-                      autoCapitalize="none"
-                      returnKeyType="next"
-                      onSubmitEditing={() => pwdInputRef.current?.focus()}
+                    <View
                       style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
                         borderWidth: 1,
                         borderColor: t.border,
                         borderRadius: radius.sm,
-                        paddingHorizontal: 12,
-                        paddingVertical: 11,
-                        color: t.text,
-                        fontSize: 14.5,
+                        paddingHorizontal: 11,
+                        gap: 8,
                       }}
-                    />
-                    <TextInput
-                      ref={pwdInputRef}
-                      placeholder="统一认证密码"
-                      placeholderTextColor={t.textTertiary}
-                      value={password}
-                      onChangeText={setPassword}
-                      secureTextEntry
-                      returnKeyType="next"
-                      onSubmitEditing={() => captchaInputRef.current?.focus()}
+                    >
+                      <Ionicons name="person-outline" size={16} color={t.textTertiary} />
+                      <TextInput
+                        placeholder="学号 / 统一认证账号"
+                        placeholderTextColor={t.textTertiary}
+                        value={username}
+                        onChangeText={setUsername}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        textContentType="username"
+                        autoComplete="username"
+                        returnKeyType="next"
+                        onSubmitEditing={() => pwdInputRef.current?.focus()}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 11,
+                          color: t.text,
+                          fontSize: 14.5,
+                        }}
+                      />
+                    </View>
+                    <View
                       style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
                         borderWidth: 1,
                         borderColor: t.border,
                         borderRadius: radius.sm,
-                        paddingHorizontal: 12,
-                        paddingVertical: 11,
-                        color: t.text,
-                        fontSize: 14.5,
+                        paddingHorizontal: 11,
+                        gap: 8,
                       }}
-                    />
+                    >
+                      <Ionicons name="lock-closed-outline" size={16} color={t.textTertiary} />
+                      <TextInput
+                        ref={pwdInputRef}
+                        placeholder="统一认证密码"
+                        placeholderTextColor={t.textTertiary}
+                        value={password}
+                        onChangeText={setPassword}
+                        secureTextEntry={!showPassword}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        textContentType="password"
+                        autoComplete="password"
+                        returnKeyType="next"
+                        onSubmitEditing={() => captchaInputRef.current?.focus()}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 11,
+                          color: t.text,
+                          fontSize: 14.5,
+                        }}
+                      />
+                      <Pressable
+                        onPress={() => setShowPassword((v) => !v)}
+                        hitSlop={10}
+                        accessibilityLabel={showPassword ? '隐藏密码' : '显示密码'}
+                      >
+                        <Ionicons
+                          name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={18}
+                          color={t.textTertiary}
+                        />
+                      </Pressable>
+                    </View>
 
                     <CaptchaRow
                       captcha={captcha}
                       loading={loadingCaptcha}
                       value={captchaInput}
-                      onChangeText={setCaptchaInput}
-                      onRefresh={() => void refreshCaptcha()}
+                      onChangeText={handleCaptchaTextChange}
+                      onRefresh={() => void refreshCaptcha({ force: true })}
                       inputRef={captchaInputRef}
                       returnKeyType="go"
                       onSubmitEditing={() => void handlePasswordLogin()}
+                      shakeKey={captchaShakeKey}
                     />
 
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
@@ -502,8 +581,9 @@ export default function AuthLoginScreen() {
                       captcha={captcha}
                       loading={loadingCaptcha}
                       value={captchaInput}
-                      onChangeText={setCaptchaInput}
-                      onRefresh={() => void refreshCaptcha()}
+                      onChangeText={handleCaptchaTextChange}
+                      onRefresh={() => void refreshCaptcha({ force: true })}
+                      shakeKey={captchaShakeKey}
                     />
 
                     <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -578,13 +658,13 @@ export default function AuthLoginScreen() {
           )}
 
           {error ? (
-            <Card style={{ backgroundColor: '#FCECEB', borderColor: 'transparent' }}>
-              <Text style={{ fontSize: 12.5, color: '#B02A20', lineHeight: 19 }}>{error}</Text>
+            <Card style={{ backgroundColor: t.dangerSoft, borderColor: 'transparent' }}>
+              <Text style={{ fontSize: 12.5, color: t.danger, lineHeight: 19 }}>{error}</Text>
             </Card>
           ) : null}
           {notice ? (
             <Card style={{ backgroundColor: t.primarySoft, borderColor: 'transparent' }}>
-              <Text style={{ fontSize: 12.5, color: t.primaryDark, lineHeight: 19 }}>{notice}</Text>
+              <Text style={{ fontSize: 12.5, color: t.primary, lineHeight: 19 }}>{notice}</Text>
             </Card>
           ) : null}
 
@@ -611,6 +691,7 @@ function CaptchaRow({
   inputRef,
   returnKeyType,
   onSubmitEditing,
+  shakeKey = 0,
 }: {
   captcha: CaptchaChallenge | null;
   loading: boolean;
@@ -620,34 +701,66 @@ function CaptchaRow({
   inputRef?: React.RefObject<React.ComponentRef<typeof TextInput> | null>;
   returnKeyType?: 'done' | 'go' | 'next';
   onSubmitEditing?: () => void;
+  shakeKey?: number;
 }) {
   const t = useTheme();
+  const reduced = useReducedMotion();
+  const shakeX = useSharedValue(0);
+
+  useEffect(() => {
+    if (shakeKey <= 0 || reduced) return;
+    shakeX.value = withSequence(
+      withTiming(-7, { duration: 45 }),
+      withTiming(7, { duration: 55 }),
+      withTiming(-5, { duration: 50 }),
+      withTiming(5, { duration: 50 }),
+      withTiming(0, { duration: 45 }),
+    );
+  }, [reduced, shakeKey, shakeX]);
+
+  const shakeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shakeX.value }],
+  }));
+
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <TextInput
-        ref={inputRef}
-        placeholder="图形验证码"
-        placeholderTextColor={t.textTertiary}
-        value={value}
-        onChangeText={onChangeText}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType={returnKeyType}
-        onSubmitEditing={onSubmitEditing}
+    <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, shakeStyle]}>
+      <View
         style={{
           flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
           borderWidth: 1,
           borderColor: t.border,
           borderRadius: radius.sm,
-          paddingHorizontal: 12,
-          paddingVertical: 11,
-          color: t.text,
-          fontSize: 14.5,
+          paddingHorizontal: 11,
+          gap: 8,
         }}
-      />
+      >
+        <Ionicons name="shield-outline" size={16} color={t.textTertiary} />
+        <TextInput
+          ref={inputRef}
+          placeholder="图形验证码（点击右图换一张）"
+          placeholderTextColor={t.textTertiary}
+          value={value}
+          onChangeText={onChangeText}
+          keyboardType="numbers-and-punctuation"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          returnKeyType={returnKeyType}
+          onSubmitEditing={onSubmitEditing}
+          style={{
+            flex: 1,
+            paddingVertical: 11,
+            color: t.text,
+            fontSize: 14.5,
+          }}
+        />
+      </View>
       <Pressable
         onPress={onRefresh}
-        style={{
+        accessibilityLabel="刷新图形验证码"
+        style={({ pressed }) => ({
           width: 116,
           height: 44,
           borderRadius: radius.sm,
@@ -657,7 +770,8 @@ function CaptchaRow({
           alignItems: 'center',
           justifyContent: 'center',
           overflow: 'hidden',
-        }}
+          opacity: pressed ? 0.78 : 1,
+        })}
       >
         {loading ? (
           <ActivityIndicator size="small" color={t.primary} />
@@ -667,6 +781,6 @@ function CaptchaRow({
           <Text style={{ fontSize: 11.5, color: t.textTertiary }}>点击加载</Text>
         )}
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }

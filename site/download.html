@@ -27,7 +27,7 @@
 
 <main class="wrap doc">
   <h1>下载 Android 版</h1>
-  <p class="updated">当前版本 <span data-app-version>v0.11.0</span> · arm64 · <span data-app-size>约 36 MB</span> · 适配 Android 8.0 及以上</p>
+  <p class="updated">当前版本 <span data-app-version>v0.11.1</span> · arm64 · <span data-app-size>约 36 MB</span> · 适配 Android 8.0 及以上</p>
 
   <nav class="toc" aria-label="本页导航">
     <a href="#steps">安装步骤</a>
@@ -43,7 +43,7 @@
       <h3 class="dl-card-title">泥龙课表 · 校园助手（App）</h3>
       <p class="dl-card-desc">免费、无广告、无需注册；课表与专注记录只存在你的手机上。</p>
       <div class="dl-specs">
-        <span data-app-version>v0.11.0</span>
+        <span data-app-version>v0.11.1</span>
         <span>arm64 APK</span>
         <span data-app-size>约 36 MB</span>
         <span>Android 8.0+</span>
@@ -69,12 +69,13 @@
     <li>到课表页点顶部提示条的「去导入」，选「打开教务网并导入」，登录后进到课表页点底部「导入这个页面」，示例课表就被替换成你自己的了。</li>
   </ol>
 
-  <h2 id="changelog">本次更新（<span data-app-version>v0.11.0</span>）</h2>
+  <h2 id="changelog">本次更新（<span data-app-version>v0.11.1</span>）</h2>
   <ul class="changelog-list">
-    <li><strong>川农统一认证三模直连</strong>：支持账号密码、短信验证码与微信扫码一键同步课表、考试与成绩，保留内置浏览器与离线截图 OCR 双兜底</li>
-    <li><strong>考试安排全链路融合</strong>：自动扩展第 19/20+ 考试周，考试红卡直显课表网格与桌面小组件，新增 30 天倒计时（临近显示小时级）、1 天/1 小时双重提醒与 <code>.ics</code> 导出</li>
-    <li><strong>成绩与排名升级</strong>：一键同步有效学分、初修必修排名与综合排名，自动补全姓名、专业与校区，部分失败不覆盖本地旧数据</li>
-    <li><strong>跟手翻周与细节打磨</strong>：课表重构为原生跟手水平翻周、粘性星期表头、实时时间红线与长按快捷菜单，新增本地脱敏诊断日志</li>
+    <li><strong>Android 启动闪退加固</strong>：<code>expo-secure-store</code> 改为按需安全加载并补齐 R8/ProGuard 规则，新增全局崩溃降级页与脱敏崩溃日志</li>
+    <li><strong>统一认证验证码修复与升级</strong>：消除并发竞态、重复预热与原生 Cookie 冲突，报错不再闪消；新增密码显隐、数字优先键盘、输错抖动与自动填充</li>
+    <li><strong>课表视觉与动效精修</strong>：移除横穿方块的粗红线，改为「正在上课」方块轻柔放大与呼吸微光，左侧节次栏保留当前时刻圆点，修复房号孤字换行</li>
+    <li><strong>深色模式与考试周重构</strong>：考试卡改用不透明暖绯红高对比色底并自动隐藏冲突与纯考试周「非本周」卡片，全站硬编码色值治理通过 WCAG AA 对比度校验</li>
+    <li><strong>实用功能与小组件适配</strong>：课表点考试卡弹出底部详情轻卡片（支持单场导出 <code>.ics</code>），新增「显示非本周虚线课程」开关，Android 桌面小组件支持深色模式</li>
   </ul>
 
   <div class="note">
@@ -86,6 +87,7 @@
   <table>
     <thead><tr><th>版本</th><th>改动</th></tr></thead>
     <tbody>
+      <tr><td class="ver-col">v0.11.1</td><td>加固 Android 启动稳定性（SecureStore 按需安全加载 + ProGuard 规则 + 全局崩溃降级页）；修复统一认证图形验证码首输失败问题并新增密码显隐/抖动/自动填充；课表移除粗红线改为正在上课方块呼吸微光放大；深色模式与考试周高对比重构（全站 WCAG AA 校验）；新增考试详情轻卡片（单场 .ics）、非本周显示开关与 Android 小组件深色适配（安卓 59 / iOS build 15）。</td></tr>
       <tr><td class="ver-col">v0.11.0</td><td>统一认证三模直连（密码 / 短信 / 微信扫码）+ 双兜底；考试安排深度融入课表（自动扩展 19/20+ 考试周）、桌面小组件、提醒与 .ics 导出；成绩与排名一键同步并自动补全个人信息；课表原生跟手翻周 + 粘性表头 + 实时红线 + 长按快捷菜单；新增本地脱敏诊断日志（安卓 58 / iOS build 14）。</td></tr>
       <tr><td class="ver-col">v0.10.47</td><td>全新青玉绿配色与官网同步；今天页雾面光晕头、我的页玻璃个人卡、设置与导入页极简重排；全端动效统一至 Reanimated 4（安卓 57 / iOS build 13）。</td></tr>
       <tr><td class="ver-col">v0.10.46</td><td>关于页加上 APP 备案号（蜀ICP备2026071533号-2A，与网站备案 -1 分两行展示、可点去核验）；安卓 56 / iOS build 11，iOS 提审 App Store。</td></tr>

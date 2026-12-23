@@ -20,6 +20,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.view.View
 import android.widget.RemoteViews
@@ -85,6 +86,12 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
       val date = json.optString("dateLabel", json.optString("day", ""))
       views.setTextViewText(R.id.widget_date, date)
 
+      val isNight = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+      val examColorHex = if (isNight) "#FF9E94" else "#D9483B"
+      val defaultCourseHex = if (isNight) "#6ED1AE" else "#0E7A43"
+      val emptyTextColor = if (isNight) "#B6CAC3" else "#5C6B60"
+      val emptyBarColor = if (isNight) "#2F433B" else "#C9D8CD"
+
       val courses = json.optJSONArray("courses")
       val count = if (courses == null) 0 else courses.length()
       for (i in 0..5) {
@@ -97,7 +104,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
           views.setViewVisibility(ROWS[i], View.VISIBLE)
           views.setTextViewText(ROW_NAMES[i], displayName)
           views.setTextViewText(ROW_DETAILS[i], c.optString("time", "") + "  " + c.optString("room", ""))
-          val color = safeColor(if (isExam) "#D9483B" else c.optString("color", "#0E7A43"))
+          val color = safeColor(if (isExam) examColorHex else if (isNight) defaultCourseHex else c.optString("color", "#0E7A43"))
           views.setTextColor(ROW_NAMES[i], color)
           views.setInt(ROW_BARS[i], "setBackgroundColor", color)
         }
@@ -107,9 +114,9 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
         views.setViewVisibility(ROWS[0], View.VISIBLE)
         views.setTextViewText(ROW_NAMES[0], json.optString("emptyText", "今天没课，好好休息"))
         views.setTextViewText(ROW_DETAILS[0], "点开 App 看看课表")
-        val gray = safeColor("#5C6B60")
+        val gray = safeColor(emptyTextColor)
         views.setTextColor(ROW_NAMES[0], gray)
-        views.setInt(ROW_BARS[0], "setBackgroundColor", safeColor("#C9D8CD"))
+        views.setInt(ROW_BARS[0], "setBackgroundColor", safeColor(emptyBarColor))
       }
 
       val upcoming = json.optJSONObject("upcomingExam")
@@ -148,6 +155,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -220,9 +228,10 @@ class ScheduleWidgetSmallProvider : AppWidgetProvider() {
         views.setViewVisibility(R.id.widget_small_state, android.view.View.GONE)
         for (i in 0 until shown) {
           val c = courses!!.getJSONObject(i)
+          val isNight = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
           val isExam = c.optString("kind", "course") == "exam"
           val displayName = if (isExam) "[考] " + c.optString("name", "") else c.optString("name", "")
-          val color = safeColor(if (isExam) "#D9483B" else c.optString("color", "#0E7A43"))
+          val color = safeColor(if (isExam) (if (isNight) "#FF9E94" else "#D9483B") else (if (isNight) "#6ED1AE" else c.optString("color", "#0E7A43")))
           val time = c.optString("time", "").substringBefore("-").trim()
           when (i) {
             0 -> {
@@ -338,7 +347,7 @@ const LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
       android:paddingTop="3dp"
       android:paddingBottom="3dp"
       android:text="周日 11月8日"
-      android:textColor="#0E7A43"
+      android:textColor="@color/widget_primary"
       android:textSize="12sp"
       android:textStyle="bold" />
 
@@ -386,7 +395,7 @@ const LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
         android:ellipsize="end"
         android:maxLines="1"
         android:text="08:10-09:50  4-A306"
-        android:textColor="#7C8B80"
+        android:textColor="@color/widget_detail"
         android:textSize="11sp" />
     </LinearLayout>
   </LinearLayout>
@@ -429,7 +438,7 @@ const LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
         android:ellipsize="end"
         android:maxLines="1"
         android:text="10:10-11:50  4-B608"
-        android:textColor="#7C8B80"
+        android:textColor="@color/widget_detail"
         android:textSize="11sp" />
     </LinearLayout>
   </LinearLayout>
@@ -472,7 +481,7 @@ const LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
         android:ellipsize="end"
         android:maxLines="1"
         android:text="14:20-16:00  4-B203"
-        android:textColor="#7C8B80"
+        android:textColor="@color/widget_detail"
         android:textSize="11sp" />
     </LinearLayout>
   </LinearLayout>
@@ -515,7 +524,7 @@ const LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
         android:ellipsize="end"
         android:maxLines="1"
         android:text="08:10-09:50  4-A306"
-        android:textColor="#7C8B80"
+        android:textColor="@color/widget_detail"
         android:textSize="11sp" />
     </LinearLayout>
   </LinearLayout>
@@ -558,7 +567,7 @@ const LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
         android:ellipsize="end"
         android:maxLines="1"
         android:text="08:10-09:50  4-A306"
-        android:textColor="#7C8B80"
+        android:textColor="@color/widget_detail"
         android:textSize="11sp" />
     </LinearLayout>
   </LinearLayout>
@@ -601,7 +610,7 @@ const LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
         android:ellipsize="end"
         android:maxLines="1"
         android:text="08:10-09:50  4-A306"
-        android:textColor="#7C8B80"
+        android:textColor="@color/widget_detail"
         android:textSize="11sp" />
     </LinearLayout>
   </LinearLayout>
@@ -619,7 +628,7 @@ const LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
       android:layout_height="wrap_content"
       android:layout_weight="1"
       android:text="其他 2 个日程"
-      android:textColor="#9AA79E"
+      android:textColor="@color/widget_muted"
       android:textSize="10sp" />
 
     <TextView
@@ -627,7 +636,7 @@ const LAYOUT = `<?xml version="1.0" encoding="utf-8"?>
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:text="刷新"
-      android:textColor="#9AA79E"
+      android:textColor="@color/widget_muted"
       android:textSize="10sp"
       android:paddingLeft="8dp"
       android:paddingTop="2dp"
@@ -680,7 +689,7 @@ const LAYOUT_SMALL = `<?xml version="1.0" encoding="utf-8"?>
         android:paddingTop="2dp"
         android:paddingBottom="2dp"
         android:text="周日 11月8日"
-        android:textColor="#0E7A43"
+        android:textColor="@color/widget_primary"
         android:textSize="11sp"
         android:textStyle="bold" />
 
@@ -695,7 +704,7 @@ const LAYOUT_SMALL = `<?xml version="1.0" encoding="utf-8"?>
         android:layout_height="wrap_content"
         android:paddingLeft="6dp"
         android:text="刷新"
-        android:textColor="#9AA79E"
+        android:textColor="@color/widget_muted"
         android:textSize="10sp" />
     </LinearLayout>
 
@@ -717,7 +726,7 @@ const LAYOUT_SMALL = `<?xml version="1.0" encoding="utf-8"?>
         android:layout_height="wrap_content"
         android:layout_marginLeft="7dp"
         android:text="08:10"
-        android:textColor="#8A998F"
+        android:textColor="@color/widget_subtle"
         android:textSize="10sp" />
 
       <TextView
@@ -752,7 +761,7 @@ const LAYOUT_SMALL = `<?xml version="1.0" encoding="utf-8"?>
         android:layout_height="wrap_content"
         android:layout_marginLeft="7dp"
         android:text="10:10"
-        android:textColor="#8A998F"
+        android:textColor="@color/widget_subtle"
         android:textSize="10sp" />
 
       <TextView
@@ -787,7 +796,7 @@ const LAYOUT_SMALL = `<?xml version="1.0" encoding="utf-8"?>
         android:layout_height="wrap_content"
         android:layout_marginLeft="7dp"
         android:text="14:20"
-        android:textColor="#8A998F"
+        android:textColor="@color/widget_subtle"
         android:textSize="10sp" />
 
       <TextView
@@ -812,7 +821,7 @@ const LAYOUT_SMALL = `<?xml version="1.0" encoding="utf-8"?>
       android:ellipsize="end"
       android:maxLines="1"
       android:text=""
-      android:textColor="#9AA79E"
+      android:textColor="@color/widget_muted"
       android:textSize="9sp" />
 
     <TextView
@@ -823,7 +832,7 @@ const LAYOUT_SMALL = `<?xml version="1.0" encoding="utf-8"?>
       android:ellipsize="end"
       android:maxLines="2"
       android:text=""
-      android:textColor="#8A998F"
+      android:textColor="@color/widget_subtle"
       android:textSize="11sp"
       android:visibility="gone" />
   </LinearLayout>
@@ -860,17 +869,41 @@ const INFO_SMALL = `<?xml version="1.0" encoding="utf-8"?>
 
 const BG = `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-  <solid android:color="#F7FBF8" />
+  <solid android:color="@color/widget_bg" />
   <corners android:radius="22dp" />
-  <stroke android:width="1dp" android:color="#E3EFE6" />
+  <stroke android:width="1dp" android:color="@color/widget_stroke" />
 </shape>
 `;
 
 const PILL = `<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-  <solid android:color="#DCF2E4" />
+  <solid android:color="@color/widget_pill_bg" />
   <corners android:radius="10dp" />
 </shape>
+`;
+
+const COLORS_LIGHT = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="widget_bg">#F7FBF8</color>
+  <color name="widget_stroke">#E3EFE6</color>
+  <color name="widget_pill_bg">#DCF2E4</color>
+  <color name="widget_primary">#0E7A43</color>
+  <color name="widget_detail">#7C8B80</color>
+  <color name="widget_muted">#9AA79E</color>
+  <color name="widget_subtle">#8A998F</color>
+</resources>
+`;
+
+const COLORS_NIGHT = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="widget_bg">#14201C</color>
+  <color name="widget_stroke">#2F433B</color>
+  <color name="widget_pill_bg">#1C3B31</color>
+  <color name="widget_primary">#6ED1AE</color>
+  <color name="widget_detail">#B6CAC3</color>
+  <color name="widget_muted">#8FA8A0</color>
+  <color name="widget_subtle">#A8BDB6</color>
+</resources>
 `;
 
 const STRINGS = `<?xml version="1.0" encoding="utf-8"?>
@@ -931,6 +964,8 @@ function withWidgetSources(config) {
       writeIfChanged(path.join(res, 'layout/schedule_widget_small.xml'), LAYOUT_SMALL);
       writeIfChanged(path.join(res, 'drawable/widget_bg.xml'), BG);
       writeIfChanged(path.join(res, 'drawable/widget_pill.xml'), PILL);
+      writeIfChanged(path.join(res, 'values/widget_colors.xml'), COLORS_LIGHT);
+      writeIfChanged(path.join(res, 'values-night/widget_colors.xml'), COLORS_NIGHT);
       writeIfChanged(path.join(res, 'xml/schedule_widget_info.xml'), INFO);
       writeIfChanged(path.join(res, 'xml/schedule_widget_small_info.xml'), INFO_SMALL);
       writeIfChanged(path.join(res, 'values/widget_strings.xml'), STRINGS);

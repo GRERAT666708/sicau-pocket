@@ -160,7 +160,7 @@ export default function CalendarScreen() {
                     style={{
                       fontSize: 12.5,
                       fontWeight: '700',
-                      color: isNow ? '#fff' : t.textSecondary,
+                      color: isNow ? t.onPrimary : t.textSecondary,
                     }}
                   >
                     {w.week}

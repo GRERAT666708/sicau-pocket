@@ -28,16 +28,17 @@ const SERVICES: {
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
+  darkColor: string;
   /** 入口下方的小字状态，比如「暂不可用」 */
   hint?: string;
   /** Ionicons 字形视觉大小不一，按字形微调，让几个入口的图标看起来一样大 */
   iconSize?: number;
 }[] = [
-  { key: 'electricity', label: '电费 · 一卡通', icon: 'flash-outline', color: '#C97B2E', hint: '余额 / 流水 / 充值', iconSize: 17 },
-  { key: 'classroom', label: '空闲教室', icon: 'school-outline', color: '#2E8B6E', iconSize: 21, hint: '教务真实课表' },
-  { key: 'grades', label: '成绩与排名', icon: 'ribbon-outline', color: '#2F7A9A', iconSize: 19, hint: '成绩与加权排名' },
-  { key: 'exams', label: '考试安排', icon: 'document-text-outline', color: '#B4532A', iconSize: 19, hint: '正考与缓补考' },
-  { key: 'calendar', label: '校历', icon: 'calendar-outline', color: '#8A5A2B', iconSize: 19, hint: '开学周次与作息' },
+  { key: 'electricity', label: '电费 · 一卡通', icon: 'flash-outline', color: '#B66A1E', darkColor: '#F0B06A', hint: '余额 / 流水 / 充值', iconSize: 17 },
+  { key: 'classroom', label: '空闲教室', icon: 'school-outline', color: '#2E8B6E', darkColor: '#6ED1AE', iconSize: 21, hint: '教务真实课表' },
+  { key: 'grades', label: '成绩与排名', icon: 'ribbon-outline', color: '#2F7A9A', darkColor: '#7DC8E8', iconSize: 19, hint: '成绩与加权排名' },
+  { key: 'exams', label: '考试安排', icon: 'document-text-outline', color: '#B4532A', darkColor: '#FF9E7A', iconSize: 19, hint: '正考与缓补考' },
+  { key: 'calendar', label: '校历', icon: 'calendar-outline', color: '#8A5A2B', darkColor: '#E5B27D', iconSize: 19, hint: '开学周次与作息' },
 ];
 
 export default function MeScreen() {
@@ -147,7 +148,7 @@ export default function MeScreen() {
       ) : null}
 
       {notice ? (
-        <Text style={{ fontSize: 11.5, color: '#B4532A', marginTop: 6, lineHeight: 17 }}>{notice}</Text>
+        <Text style={{ fontSize: 11.5, color: t.accent, marginTop: 6, lineHeight: 17 }}>{notice}</Text>
       ) : null}
 
       <GuideCard
@@ -230,7 +231,9 @@ export default function MeScreen() {
           </Text>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {SERVICES.map((s) => (
+          {SERVICES.map((s) => {
+            const tint = t.scheme === 'dark' ? s.darkColor : s.color;
+            return (
             <GlassPressable
               key={s.key}
               onPress={() => router.push(ROUTES[s.key] ?? (`/campus/${s.key}` as Href))}
@@ -244,19 +247,20 @@ export default function MeScreen() {
                   width: 34,
                   height: 34,
                   borderRadius: 12,
-                  backgroundColor: `${s.color}18`,
+                  backgroundColor: `${tint}22`,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Ionicons name={s.icon} size={s.iconSize ?? 18} color={s.color} />
+                <Ionicons name={s.icon} size={s.iconSize ?? 18} color={tint} />
               </View>
               <Text style={{ fontSize: 12.5, fontWeight: '600', color: t.text }}>{s.label}</Text>
               {s.hint ? (
                 <Text style={{ fontSize: 9.5, color: t.textTertiary, marginTop: -3 }}>{s.hint}</Text>
               ) : null}
             </GlassPressable>
-          ))}
+            );
+          })}
         </View>
       </View>
 

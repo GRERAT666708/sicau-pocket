@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
+import { AnimatedProgressBar } from '@/components/motion';
 import { Card } from '@/components/UIKit';
-import { radius, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { QueryProgress } from '@/lib/sicauAcademic';
 
@@ -21,16 +22,12 @@ export function SyncProgressCard({ progress, title = '正在同步教务数据' 
         </Text>
       </View>
 
-      <View style={{ height: 5, borderRadius: radius.pill, backgroundColor: t.surfaceAlt, overflow: 'hidden' }}>
-        <View
-          style={{
-            height: '100%',
-            width: `${Math.round(ratio * 100)}%`,
-            borderRadius: radius.pill,
-            backgroundColor: t.primary,
-          }}
-        />
-      </View>
+      <AnimatedProgressBar
+        progress={ratio}
+        height={5}
+        trackColor={t.surfaceAlt}
+        fillColor={t.primary}
+      />
 
       <View style={{ gap: 6, marginTop: 2 }}>
         {progress.steps.map((step, idx) => {
@@ -61,7 +58,7 @@ export function SyncProgressCard({ progress, title = '正在同步教务数据' 
       </View>
 
       {progress.message ? (
-        <Text style={{ fontSize: 11.5, color: t.primaryDark, marginTop: spacing.xs }}>{progress.message}</Text>
+        <Text style={{ fontSize: 11.5, color: t.primary, marginTop: spacing.xs }}>{progress.message}</Text>
       ) : null}
     </Card>
   );

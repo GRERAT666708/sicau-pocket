@@ -162,11 +162,25 @@ export default function SettingsScreen() {
         {/* 1. 外观：紧凑一行三段切换器 */}
         <Reveal index={0}>
           <SectionTitle title="外观" />
-          <Card style={{ padding: 12 }}>
+          <Card style={{ padding: 12, gap: 12 }}>
             <SegmentedRow
               items={THEMES}
               value={settings.theme}
               onChange={(theme) => actions.updateSettings({ theme })}
+            />
+            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.border }} />
+            <ListRow
+              icon="eye-off-outline"
+              title="显示「非本周」虚线课程"
+              subtitle="关闭后课表更清爽；纯考试周会自动隐藏"
+              right={
+                <Switch
+                  value={settings.showOffWeek !== false}
+                  onValueChange={(v) => actions.updateSettings({ showOffWeek: v })}
+                  trackColor={{ false: t.border, true: t.primary }}
+                  thumbColor="#FFFFFF"
+                />
+              }
             />
           </Card>
         </Reveal>
@@ -581,7 +595,7 @@ export default function SettingsScreen() {
                       alignItems: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: '#fff' }}>确定</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: t.onDanger }}>确定</Text>
                   </PressScale>
                 </View>
               </Card>

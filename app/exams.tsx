@@ -127,8 +127,8 @@ export default function ExamsScreen() {
         {syncing && progress ? <SyncProgressCard progress={progress} title="正在同步考试安排" /> : null}
 
         {error ? (
-          <Card style={{ backgroundColor: '#FCECEB', borderColor: 'transparent', gap: 8 }}>
-            <Text style={{ fontSize: 12.5, color: '#B02A20', lineHeight: 19 }}>
+          <Card style={{ backgroundColor: t.dangerSoft, borderColor: 'transparent', gap: 8 }}>
+            <Text style={{ fontSize: 12.5, color: t.danger, lineHeight: 19 }}>
               {items.length > 0 ? `刷新失败（已保留上次数据）：${error}` : error}
             </Text>
             <GhostButton label="重新获取" icon="refresh-outline" onPress={() => void handleSync()} />
@@ -137,7 +137,7 @@ export default function ExamsScreen() {
 
         {items.length === 0 && !syncing ? (
           <Card style={{ backgroundColor: t.primarySoft, borderColor: 'transparent', gap: 10 }}>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: t.primaryDark }}>同步正考与缓补考安排</Text>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: t.primary }}>同步正考与缓补考安排</Text>
             <Text style={{ fontSize: 12.5, color: t.text, lineHeight: 20 }}>
               通过川农统一认证直连教务网，一次性拉取正考与缓补考列表。两路全部确认成功才会更新缓存，避免漏看任何一场考试。
             </Text>
@@ -269,7 +269,7 @@ function FilterChip({ label, active, onPress }: { label: string; active: boolean
         backgroundColor: active ? t.primary : t.surfaceAlt,
       }}
     >
-      <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? '#FFFFFF' : t.textSecondary }}>
+      <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? t.onPrimary : t.textSecondary }}>
         {label}
       </Text>
     </Pressable>

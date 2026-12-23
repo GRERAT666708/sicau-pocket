@@ -134,18 +134,29 @@ export async function hydrate() {
       return;
     }
     const data = JSON.parse(raw) as Partial<State>;
-    const settings: AppSettings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };
+    const rawSettings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };
+    const parsedWeeks = Number(rawSettings.totalWeeks);
+    const totalWeeks =
+      Number.isFinite(parsedWeeks) && parsedWeeks >= 1
+        ? Math.min(30, Math.round(parsedWeeks))
+        : DEFAULT_SETTINGS.totalWeeks;
+    const settings: AppSettings = { ...rawSettings, totalWeeks };
     // 老数据里校区可能写死成雅安，专业能推断出来就校正一次（手动设置的不动）
     if (settings.campusSource !== 'manual' && settings.major) {
       const byMajor = campusOfMajor(settings.major);
       if (byMajor && byMajor !== settings.campus) settings.campus = byMajor;
     }
+    const safeCourses = Array.isArray(data.courses)
+      ? data.courses.filter(
+          (c): c is Course => Boolean(c && typeof c === 'object' && typeof c.id === 'string' && Array.isArray(c.slots)),
+        )
+      : [];
     state = {
       hydrated: true,
       settings,
-      courses: data.courses ?? [],
-      semesters: (data as Partial<State>).semesters ?? [],
-      sessions: data.sessions ?? [],
+      courses: safeCourses,
+      semesters: Array.isArray(data.semesters) ? data.semesters : [],
+      sessions: Array.isArray(data.sessions) ? data.sessions : [],
       user: data.user ?? null,
     };
     emit();

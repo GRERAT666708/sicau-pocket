@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import React, { useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, GhostButton } from '@/components/UIKit';
@@ -14,6 +15,7 @@ import {
   type DiagCategory,
 } from '@/lib/diagLog';
 
+const LAST_CRASH_KEY = '@sicau-pocket/lastCrash/v1';
 const CATEGORIES: ('all' | DiagCategory)[] = ['all', 'auth', 'session', 'academic', 'network', 'storage'];
 
 export default function DiagLogScreen() {
@@ -22,6 +24,15 @@ export default function DiagLogScreen() {
   const insets = useSafeAreaInsets();
   const [cat, setCat] = useState<'all' | DiagCategory>('all');
   const [notice, setNotice] = useState<string | null>(null);
+  const [lastCrash, setLastCrash] = useState<string | null>(null);
+
+  useEffect(() => {
+    void AsyncStorage.getItem(LAST_CRASH_KEY)
+      .then((val) => {
+        if (val && val.trim()) setLastCrash(val);
+      })
+      .catch(() => {});
+  }, []);
 
   const logs = useSyncExternalStore(
     subscribeDiagLogs,
@@ -86,7 +97,7 @@ export default function DiagLogScreen() {
                   backgroundColor: active ? t.primary : t.surfaceAlt,
                 }}
               >
-                <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? '#FFFFFF' : t.textSecondary }}>
+                <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? t.onPrimary : t.textSecondary }}>
                   {c === 'all' ? '全部' : c}
                 </Text>
               </Pressable>
@@ -116,6 +127,34 @@ export default function DiagLogScreen() {
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: 6, paddingBottom: 60, gap: 8 }}
         showsVerticalScrollIndicator={false}
       >
+        {lastCrash ? (
+          <Card style={{ backgroundColor: t.dangerSoft, borderColor: 'transparent', gap: 8 }}>
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: t.danger }}>检测到上次未捕获异常（脱敏）</Text>
+            <Text selectable numberOfLines={8} style={{ fontSize: 11, color: t.text, lineHeight: 16 }}>
+              {lastCrash}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <GhostButton
+                  label="分享崩溃报告"
+                  icon="share-outline"
+                  onPress={() => void Share.share({ message: lastCrash }).catch(() => {})}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <GhostButton
+                  label="清除记录"
+                  icon="trash-outline"
+                  onPress={() => {
+                    void AsyncStorage.removeItem(LAST_CRASH_KEY).catch(() => {});
+                    setLastCrash(null);
+                    setNotice('已清除上次崩溃记录');
+                  }}
+                />
+              </View>
+            </View>
+          </Card>
+        ) : null}
         {filtered.length === 0 ? (
           <Card>
             <Text style={{ fontSize: 12.5, color: t.textSecondary }}>暂无日志记录</Text>
@@ -130,7 +169,7 @@ export default function DiagLogScreen() {
               }
             }
             const levelColor =
-              entry.level === 'error' ? '#C0392B' : entry.level === 'notice' ? '#B4532A' : t.primaryDark;
+              entry.level === 'error' ? t.danger : entry.level === 'notice' ? t.accent : t.primary;
             return (
               <Card key={entry.id} style={{ paddingVertical: 10, paddingHorizontal: 12, gap: 3 }}>
                 <Text style={{ fontSize: 10.5, fontWeight: '600', color: levelColor }}>

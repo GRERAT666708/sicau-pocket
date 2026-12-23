@@ -84,21 +84,28 @@ INIT
     && sed -i '' 's/^android.enableShrinkResourcesInReleaseBuilds=.*/android.enableShrinkResourcesInReleaseBuilds=true/' gradle.properties \
     || printf '\nandroid.enableShrinkResourcesInReleaseBuilds=true\n' >> gradle.properties
 
-  # expo modules 用反射按名字加载类，压缩时保守一点全 keep（体积影响很小）。
-  # 注意：曾经启动就 NoClassDefFoundError(LazyKType) 的真正原因是
-  # expo-linear-gradient / expo-haptics 装成了 15.0.8（旧命名），
-  # 而 SDK 58 要求 ~58.0.3 / ~58.0.7 —— keep 规则救不了版本错配。
+  # expo modules / securestore / biometric / worklets 规则统一收口在 plugins/withProguardRules.js，
+  # 这里仅在旧产物缺失时兜底补一次（幂等、不重复追加）。
   "$PY_BIN" - <<'PRO'
 p = 'app/proguard-rules.pro'
-marker = 'expo.modules.kotlin.types'
+marker = 'expo.modules.securestore.**'
 s = open(p).read()
 if marker not in s:
     s += '''
 # expo modules 通过反射按名字加载，压缩时必须保留
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, Signature, InnerClasses, EnclosingMethod
+-keep class kotlin.Metadata { *; }
 -dontwarn expo.modules.**
 -keep class expo.modules.** { *; }
 -keepclassmembers class expo.modules.** { *; }
 -keep class expo.modules.kotlin.** { *; }
+-keep class expo.modules.securestore.** { *; }
+-keepclassmembers class expo.modules.securestore.** { *; }
+-dontwarn androidx.biometric.**
+-keep class androidx.biometric.** { *; }
+-dontwarn androidx.work.**
+-keep class androidx.work.** { *; }
+-keep class com.swmansion.worklets.** { *; }
 '''
     open(p, 'w').write(s)
 PRO

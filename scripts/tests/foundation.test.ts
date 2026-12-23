@@ -23,6 +23,31 @@ import {
   flexibleBase64ToBytes,
   parseCaptchaPayload,
 } from '../../lib/sicauCrypto.ts';
+import { normalizeCaptchaInput } from '../../lib/sicauAuth.ts';
+import {
+  clampTotalWeeks,
+  filterScheduleForExams,
+  formatRoomLabel,
+  isSlotOngoing,
+  rangesOverlap,
+} from '../../lib/scheduleVisual.ts';
+import { coursePalette, themes } from '../../constants/theme.ts';
+
+function luminance(hex: string): number {
+  const m = hex.match(/^#([0-9a-fA-F]{6})$/);
+  assert.ok(m, `Expected opaque 6-digit hex color, got: ${hex}`);
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(m[1].slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: string, b: string): number {
+  const l1 = luminance(a);
+  const l2 = luminance(b);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
 
 test('sicauCrypto: decryptAuthResponse decrypts AES-128-CBC payload with MD5(requestId:sicau-cas)', () => {
   const requestId = 'req-test-1234';
@@ -139,4 +164,103 @@ test('diagLog: redacts student ID, phone, and credentials by default', () => {
   assert.ok(redacted.includes('<redacted>'));
   assert.ok(redacted.includes('<redacted-phone>'));
   assert.ok(redacted.includes('password=<redacted>'));
+});
+
+test('scheduleVisual: clampTotalWeeks sanitizes invalid cached values', () => {
+  assert.equal(clampTotalWeeks(18), 18);
+  assert.equal(clampTotalWeeks(0), 18);
+  assert.equal(clampTotalWeeks(-3), 18);
+  assert.equal(clampTotalWeeks(Number.NaN), 18);
+  assert.equal(clampTotalWeeks('invalid'), 18);
+  assert.equal(clampTotalWeeks(45), 30);
+  assert.equal(clampTotalWeeks(16.4), 16);
+});
+
+test('scheduleVisual: isSlotOngoing handles week/day/minute boundaries', () => {
+  assert.equal(
+    isSlotOngoing({ isCurrentWeek: true, slotDay: 3, todayDay: 3, startMin: 490, endMin: 590, nowMin: 490 }),
+    true,
+  );
+  assert.equal(
+    isSlotOngoing({ isCurrentWeek: true, slotDay: 3, todayDay: 3, startMin: 490, endMin: 590, nowMin: 590 }),
+    true,
+  );
+  assert.equal(
+    isSlotOngoing({ isCurrentWeek: true, slotDay: 3, todayDay: 3, startMin: 490, endMin: 590, nowMin: 591 }),
+    false,
+  );
+  assert.equal(
+    isSlotOngoing({ isCurrentWeek: false, slotDay: 3, todayDay: 3, startMin: 490, endMin: 590, nowMin: 520 }),
+    false,
+  );
+  assert.equal(
+    isSlotOngoing({ isCurrentWeek: true, slotDay: 2, todayDay: 3, startMin: 490, endMin: 590, nowMin: 520 }),
+    false,
+  );
+});
+
+test('scheduleVisual: filterScheduleForExams hides overlapping and pure-exam-week offWeek blocks', () => {
+  assert.equal(rangesOverlap(5, 6, 5, 7), true);
+  assert.equal(rangesOverlap(1, 2, 3, 4), false);
+
+  const offWeek = [
+    { slot: { day: 1, start: 1, end: 2 }, name: 'a' },
+    { slot: { day: 3, start: 5, end: 7 }, name: 'b' },
+  ];
+  const exams = [{ day: 3, start: 5, end: 6 }];
+
+  // Pure exam week: hides ALL offWeek blocks
+  const pure = filterScheduleForExams([], offWeek, exams);
+  assert.equal(pure.isPureExamWeek, true);
+  assert.equal(pure.visibleOffWeek.length, 0);
+
+  // Mixed week: hides overlapping regular block and overlapping offWeek block only
+  const blocks = [
+    { slot: { day: 2, start: 1, end: 2 }, name: 'keep' },
+    { slot: { day: 3, start: 6, end: 8 }, name: 'covered' },
+  ];
+  const mixed = filterScheduleForExams(blocks, offWeek, exams);
+  assert.equal(mixed.isPureExamWeek, false);
+  assert.deepEqual(mixed.visibleBlocks.map((x) => x.name), ['keep']);
+  assert.deepEqual(mixed.visibleOffWeek.map((x) => x.name), ['a']);
+
+  // User toggled offWeek off
+  const hiddenOff = filterScheduleForExams(blocks, offWeek, [], { showOffWeek: false });
+  assert.equal(hiddenOff.visibleOffWeek.length, 0);
+  const hiddenOffMixed = filterScheduleForExams(blocks, offWeek, exams, { showOffWeek: false });
+  assert.equal(hiddenOffMixed.visibleOffWeek.length, 0);
+});
+
+test('sicauAuth: normalizeCaptchaInput trims whitespace and converts full-width chars', () => {
+  assert.equal(normalizeCaptchaInput(' ９２ ０５\t'), '9205');
+  assert.equal(normalizeCaptchaInput('Ａｂ　３４'), 'Ab34');
+  assert.equal(normalizeCaptchaInput('9205'), '9205');
+});
+
+test('scheduleVisual: formatRoomLabel strips orphan trailing 室 after room codes', () => {
+  assert.equal(formatRoomLabel('4-B608室'), '4-B608');
+  assert.equal(formatRoomLabel('4-A208 室'.replace(' ', '')), '4-A208');
+  assert.equal(formatRoomLabel('操场14室'), '操场14');
+  assert.equal(formatRoomLabel('自习室'), '自习室');
+  assert.equal(formatRoomLabel('活动室'), '活动室');
+  assert.equal(formatRoomLabel(''), '');
+});
+
+test('theme: light and dark palettes keep opaque exam colors and WCAG AA (>= 4.5:1) contrast', () => {
+  for (const scheme of ['light', 'dark'] as const) {
+    const t = themes[scheme];
+    assert.ok(contrastRatio(t.bg, t.text) >= 4.5, `${scheme} bg/text`);
+    assert.ok(contrastRatio(t.surface, t.textSecondary) >= 4.5, `${scheme} surface/textSecondary`);
+    assert.ok(contrastRatio(t.primary, t.onPrimary) >= 4.5, `${scheme} primary/onPrimary`);
+    assert.ok(contrastRatio(t.danger, t.onDanger) >= 4.5, `${scheme} danger/onDanger`);
+    assert.ok(contrastRatio(t.dangerSoft, t.danger) >= 4.5, `${scheme} dangerSoft/danger`);
+    assert.ok(contrastRatio(t.examBg, t.examFg) >= 4.5, `${scheme} examBg/examFg`);
+    assert.ok(contrastRatio(t.examBadgeBg, t.examBadgeFg) >= 4.5, `${scheme} examBadgeBg/examBadgeFg`);
+  }
+
+  for (let i = 0; i < coursePalette.length; i += 1) {
+    const c = coursePalette[i];
+    assert.ok(contrastRatio(c.bg, c.fg) >= 4.5, `light coursePalette[${i}]`);
+    assert.ok(contrastRatio(c.darkBg, c.darkFg) >= 4.5, `dark coursePalette[${i}]`);
+  }
 });

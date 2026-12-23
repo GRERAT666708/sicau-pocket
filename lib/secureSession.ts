@@ -7,9 +7,25 @@
  *  - Web 等不支持 SecureStore 的环境退回内存态，不写明文 localStorage。
  */
 
-import * as SecureStore from 'expo-secure-store';
 import type { StoredCookie } from './cookieJar';
 import { diagLog } from './diagLog';
+
+type SecureStoreModule = typeof import('expo-secure-store');
+
+let secureStoreMod: SecureStoreModule | null | undefined;
+
+function getSecureStore(): SecureStoreModule | null {
+  if (secureStoreMod !== undefined) return secureStoreMod;
+  try {
+    // 按需懒加载，避免原生模块缺失或初始化异常在 JS Bundle 顶层直接导致闪退
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    secureStoreMod = require('expo-secure-store') as SecureStoreModule;
+  } catch (err) {
+    secureStoreMod = null;
+    diagLog('error', 'storage', `SecureStore 模块加载失败: ${err instanceof Error ? err.message : 'unknown'}`);
+  }
+  return secureStoreMod;
+}
 
 export const SESSION_KEY = 'sicau.session.v1';
 export const CREDENTIALS_KEY = 'sicau.credentials.v1';
@@ -44,8 +60,13 @@ let secureAvailableCache: boolean | null = null;
 
 async function isSecureAvailable(): Promise<boolean> {
   if (secureAvailableCache !== null) return secureAvailableCache;
+  const mod = getSecureStore();
+  if (!mod) {
+    secureAvailableCache = false;
+    return false;
+  }
   try {
-    secureAvailableCache = await SecureStore.isAvailableAsync();
+    secureAvailableCache = await mod.isAvailableAsync();
   } catch {
     secureAvailableCache = false;
   }
@@ -54,24 +75,45 @@ async function isSecureAvailable(): Promise<boolean> {
 
 async function readSecret(key: string): Promise<string | null> {
   if (await isSecureAvailable()) {
-    return SecureStore.getItemAsync(key);
+    const mod = getSecureStore();
+    if (mod) {
+      try {
+        return await mod.getItemAsync(key);
+      } catch (err) {
+        diagLog('error', 'storage', `SecureStore 读取失败: ${err instanceof Error ? err.message : 'unknown'}`);
+        return memoryFallback.get(key) ?? null;
+      }
+    }
   }
   return memoryFallback.get(key) ?? null;
 }
 
 async function writeSecret(key: string, value: string): Promise<void> {
   if (await isSecureAvailable()) {
-    await SecureStore.setItemAsync(key, value);
-  } else {
-    memoryFallback.set(key, value);
+    const mod = getSecureStore();
+    if (mod) {
+      try {
+        await mod.setItemAsync(key, value);
+        return;
+      } catch (err) {
+        diagLog('error', 'storage', `SecureStore 写入失败: ${err instanceof Error ? err.message : 'unknown'}`);
+      }
+    }
   }
+  memoryFallback.set(key, value);
 }
 
 async function deleteSecret(key: string): Promise<void> {
+  memoryFallback.delete(key);
   if (await isSecureAvailable()) {
-    await SecureStore.deleteItemAsync(key);
-  } else {
-    memoryFallback.delete(key);
+    const mod = getSecureStore();
+    if (mod) {
+      try {
+        await mod.deleteItemAsync(key);
+      } catch (err) {
+        diagLog('error', 'storage', `SecureStore 删除失败: ${err instanceof Error ? err.message : 'unknown'}`);
+      }
+    }
   }
 }
 

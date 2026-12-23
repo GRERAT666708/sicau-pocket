@@ -192,7 +192,7 @@ export default function AboutScreen() {
                   }}
                 />
                 {notice ? (
-                  <Text style={{ fontSize: 11.5, color: '#B4532A', marginTop: 8, lineHeight: 17 }}>{notice}</Text>
+                  <Text style={{ fontSize: 11.5, color: t.accent, marginTop: 8, lineHeight: 17 }}>{notice}</Text>
                 ) : null}
                 {update.hasUpdate && update.manifest ? (
                   <>

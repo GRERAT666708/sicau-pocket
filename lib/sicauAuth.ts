@@ -103,6 +103,8 @@ const defaultExecutor: HttpExecutor = async ({ url, method, headers, body, signa
     headers,
     body,
     redirect: 'manual',
+    // 禁用系统原生 Cookie 共享，确保所有请求完全由自维护 CookieJar 控制
+    credentials: 'omit',
     signal,
   });
   const headerMap: Record<string, string> = {};
@@ -232,6 +234,14 @@ function normalizePhone(raw: string): string {
   return digits.length === 11 && digits.startsWith('1') ? digits : '';
 }
 
+/** 归一化图形验证码输入：去除首尾及中间空白，将全角数字/字母转换为半角 */
+export function normalizeCaptchaInput(raw: string): string {
+  return raw
+    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/\u3000/g, ' ')
+    .replace(/\s+/g, '');
+}
+
 export function normalizeJiaowuPath(value: string): string {
   const source = value.replace(/&amp;/g, '&').trim();
   if (/^https?:\/\//i.test(source)) {
@@ -328,6 +338,9 @@ export class SicauAuthClient {
   private user: AuthUserProfile | null = null;
   private webvpn: WebVPNState = { redirect: '', lastJiaowuPath: '/web/web/web/index.asp', jiaowuReady: false };
   private currentCaptchaUuid = '';
+  private captchaInFlight: Promise<CaptchaChallenge> | null = null;
+  private captchaSeq = 0;
+  private webvpnPrimed = false;
   private currentWechatState: WechatLoginState | null = null;
   private smsPhone = '';
   private listeners = new Set<() => void>();
@@ -371,6 +384,9 @@ export class SicauAuthClient {
     this.user = null;
     this.webvpn = { redirect: '', lastJiaowuPath: '/web/web/web/index.asp', jiaowuReady: false };
     this.currentCaptchaUuid = '';
+    this.captchaInFlight = null;
+    this.captchaSeq += 1;
+    this.webvpnPrimed = false;
     this.currentWechatState = null;
     this.smsPhone = '';
     this.emit();
@@ -532,7 +548,8 @@ export class SicauAuthClient {
     }
   }
 
-  private async primeWebvpn(expected: number, signal?: AbortSignal): Promise<void> {
+  private async primeWebvpn(expected: number, signal?: AbortSignal, force = false): Promise<void> {
+    if (this.webvpnPrimed && !force) return;
     try {
       await this.perform({
         url: SICAU_ENDPOINTS.webvpnOrigin,
@@ -540,29 +557,49 @@ export class SicauAuthClient {
         expectedGeneration: expected,
         signal,
       });
+      this.webvpnPrimed = true;
     } catch (err) {
       if (err instanceof SicauAuthError && err.code === 'cancelled') throw err;
     }
   }
 
-  async fetchCaptcha(signal?: AbortSignal): Promise<CaptchaChallenge> {
+  async fetchCaptcha(signal?: AbortSignal, opts?: { force?: boolean }): Promise<CaptchaChallenge> {
+    if (!opts?.force && this.captchaInFlight) {
+      return this.captchaInFlight;
+    }
     const expected = this.generation;
-    await this.primeWebvpn(expected, signal);
-    this.checkGeneration(expected, signal);
+    const seq = (this.captchaSeq += 1);
+    const task = (async () => {
+      await this.primeWebvpn(expected, signal, false);
+      this.checkGeneration(expected, signal);
 
-    const res = await this.perform({
-      url: `${SICAU_ENDPOINTS.authProxyPrefix}/api/v1/captcha?${SICAU_ENDPOINTS.authMarker}`,
-      headers: { Accept: 'application/json' },
-      expectedGeneration: expected,
-      signal,
-    });
-    const payload = this.parseAuthJson(res, '验证码');
-    this.requireSuccess(payload, res.status, '验证码加载失败');
-    const challenge = parseCaptchaPayload(payload);
-    this.checkGeneration(expected, signal);
-    this.currentCaptchaUuid = challenge.uuid;
-    diagLog('info', 'auth', `图形验证码获取成功（${challenge.byteLength} 字节）`);
-    return challenge;
+      const res = await this.perform({
+        url: `${SICAU_ENDPOINTS.authProxyPrefix}/api/v1/captcha?${SICAU_ENDPOINTS.authMarker}`,
+        headers: { Accept: 'application/json' },
+        expectedGeneration: expected,
+        signal,
+      });
+      const payload = this.parseAuthJson(res, '验证码');
+      this.requireSuccess(payload, res.status, '验证码加载失败');
+      const challenge = parseCaptchaPayload(payload);
+      this.checkGeneration(expected, signal);
+      if (seq === this.captchaSeq) {
+        this.currentCaptchaUuid = challenge.uuid;
+        diagLog('info', 'auth', `图形验证码获取成功（${challenge.byteLength} 字节，id=${challenge.uuid.slice(0, 4)}…）`);
+      } else {
+        diagLog('debug', 'auth', '丢弃过期并发验证码响应');
+      }
+      return challenge;
+    })();
+
+    this.captchaInFlight = task;
+    try {
+      return await task;
+    } finally {
+      if (this.captchaInFlight === task) {
+        this.captchaInFlight = null;
+      }
+    }
   }
 
   async loginWithPassword(input: {
@@ -575,7 +612,7 @@ export class SicauAuthClient {
   }): Promise<AuthUserProfile> {
     const expected = this.generation;
     const username = input.username.trim();
-    const captcha = input.captcha.trim();
+    const captcha = normalizeCaptchaInput(input.captcha);
     if (!username || !input.password) {
       throw new SicauAuthError('validation', '请输入账号和密码');
     }
@@ -626,7 +663,7 @@ export class SicauAuthClient {
     const expected = this.generation;
     const phone = normalizePhone(input.phone);
     if (!phone) throw new SicauAuthError('validation', '请输入正确的手机号码');
-    const captcha = input.captcha.trim();
+    const captcha = normalizeCaptchaInput(input.captcha);
     if (!captcha) throw new SicauAuthError('invalid_captcha', '请输入图形验证码');
     if (!input.uuid || input.uuid !== this.currentCaptchaUuid) {
       throw new SicauAuthError('invalid_captcha', '验证码已过期，请刷新验证码后重试');

@@ -1,18 +1,18 @@
 {
-  "version": "0.11.0",
-  "versionCode": 58,
-  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.11.0.apk",
+  "version": "0.11.1",
+  "versionCode": 59,
+  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.11.1.apk",
   "fallbackUrl": "https://sicau-pocket.com/download.html",
-  "size": 37531351,
-  "sha256": "36693b6027f1b2198161bf45a1fb07fa14938770b438dbe6256d3766b12055cf",
-  "md5": "43273e7b772197cdd352dbee3a32e073",
-  "releasedAt": "2026-12-22",
-  "minimumVersionCode": 57,
+  "size": 37816259,
+  "sha256": "5ab0018081679d204ddffd4a1fe2fef625e701204379db52c1d9cbbf4896da1c",
+  "md5": "637f165bec4e97b604e775ead10e3f83",
+  "releasedAt": "2026-12-23",
+  "minimumVersionCode": 58,
   "notes": [
-    "新增川农统一认证三模直连（账号密码 / 短信 / 微信扫码），保留内置浏览器与离线截图 OCR 双兜底",
-    "考试安排深度融合：自动扩展第 19/20+ 考试周、课表红卡覆盖、小组件红标与小时级倒计时、1 天/1 小时双重提醒及 .ics 导出",
-    "成绩与排名一键同步（有效学分、初修必修/综合排名），自动补全姓名、专业与校区，部分失败不覆盖旧数据",
-    "课表升级为原生跟手水平翻周、粘性星期表头、实时时间红线与长按快捷菜单",
-    "全局卡片间距与深浅色细节优化，新增本地脱敏诊断日志"
+    "加固 Android 启动稳定性：SecureStore 按需安全加载并补齐 ProGuard 反射规则，新增全局崩溃降级页与脱敏诊断记录",
+    "修复川农统一认证图形验证码首输失败问题（并发去重、单次预热、隔离原生 Cookie），新增密码显隐、输错抖动与自动填充",
+    "课表升级：移除横穿方块的粗红线，改为「正在上课」方块轻柔放大与呼吸微光，修复房号孤字换行",
+    "深色模式与考试周重构：考试卡改为不透明高对比色底并自动隐藏冲突/纯考试周「非本周」卡片，全站通过 WCAG AA 对比度校验",
+    "新增课表考试详情轻卡片（支持单场导出 .ics）、「非本周」虚线课程显示开关与 Android 桌面小组件深色模式适配"
   ]
 }

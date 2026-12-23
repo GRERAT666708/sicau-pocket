@@ -179,7 +179,7 @@ export function TabBar({ state, descriptors, navigation, emitter, navigateToTab 
                 label={meta.label}
                 focused={focused}
                 primary={t.primary}
-                inactive={t.textTertiary}
+                inactive={t.scheme === 'dark' ? t.textSecondary : t.textTertiary}
                 reduced={reduced}
               />
             </Pressable>

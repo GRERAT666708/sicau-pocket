@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
   FlatList,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,17 +16,28 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBackground } from '@/components/AppBackground';
+import { GlassSurface } from '@/components/Glass';
 import { GuideCard } from '@/components/GuideCard';
-import { Card, PrimaryButton } from '@/components/UIKit';
+import { useReducedMotion } from '@/components/motion';
+import { Badge, Card, GhostButton, PrimaryButton } from '@/components/UIKit';
 import { courseColors, radius, spacing } from '@/constants/theme';
 import { useSicauAuthUser } from '@/lib/authHooks';
 import { dayIndex, fmtHM, formatMD, inferCurrentTerm, isoDate, nowMinutes, weekDates, weekNumber } from '@/lib/date';
 import {
+  examDaysLeft,
   examWeekRange,
+  formatExamUrgency,
   getUpcomingExams,
   mapExamToPeriodSpan,
   parseExamWindow,
@@ -32,8 +45,10 @@ import {
   type ExamItem,
   type ExamWindow,
 } from '@/lib/exams';
-import { PERIODS, PERIOD_GROUPS, toMinutes } from '@/lib/periods';
+import { shareSingleExamIcs } from '@/lib/ics';
+import { PERIODS, PERIOD_GROUPS, periodEnd, periodStart, toMinutes } from '@/lib/periods';
 import { mergeEntries, slotSpan } from '@/lib/schedule';
+import { clampTotalWeeks, filterScheduleForExams, formatRoomLabel, isSlotOngoing } from '@/lib/scheduleVisual';
 import { sicauAcademic } from '@/lib/sicauAcademic';
 import { actions, currentWeek, useAppState } from '@/lib/store';
 import { groupParsedSlots, toCourses } from '@/lib/timetable';
@@ -81,8 +96,11 @@ export default function ScheduleScreen() {
   const { settings, courses } = useAppState();
   const { items: examItems } = useExams();
   const authUser = useSicauAuthUser();
+  const reduced = useReducedMotion();
   const [syncing, setSyncing] = useState(false);
   const [syncHint, setSyncHint] = useState<string | null>(null);
+  const [selectedExam, setSelectedExam] = useState<{ exam: ExamItem; window: ExamWindow } | null>(null);
+  const [exportingExamIcs, setExportingExamIcs] = useState(false);
 
   const [now, setNow] = useState(() => new Date());
   const refreshNow = useCallback(() => setNow(new Date()), []);
@@ -102,8 +120,9 @@ export default function ScheduleScreen() {
     };
   }, [refreshNow]);
 
+  const safeTotalWeeks = clampTotalWeeks(settings.totalWeeks);
   const examRange = useMemo(() => examWeekRange(examItems, settings.termStart), [examItems, settings.termStart]);
-  const maxWeek = Math.max(settings.totalWeeks, Math.min(30, examRange?.maxWeek ?? settings.totalWeeks));
+  const maxWeek = Math.max(safeTotalWeeks, Math.min(30, examRange?.maxWeek ?? safeTotalWeeks));
   const weekList = useMemo(() => Array.from({ length: maxWeek }, (_, i) => i + 1), [maxWeek]);
 
   const rawWeek = currentWeek(settings, now);
@@ -204,7 +223,8 @@ export default function ScheduleScreen() {
   const currentWeekHasExams = (examsByWeek.get(week)?.length ?? 0) > 0;
   const today = dayIndex(now);
   const todayIso = isoDate(now);
-  const nowLineY = currentTimeY(nowMinutes(now));
+  const nowMin = nowMinutes(now);
+  const nowLineY = currentTimeY(nowMin);
 
   const handleLongPressCourse = useCallback(
     (course: Course) => {
@@ -259,7 +279,11 @@ export default function ScheduleScreen() {
         c.slots.filter((s) => !s.weeks.includes(w)).map((s) => ({ course: c, slot: s })),
       );
       const weekExams = examsByWeek.get(w) ?? [];
+      const { visibleBlocks, visibleOffWeek } = filterScheduleForExams(blocks, offWeek, weekExams, {
+        showOffWeek: settings.showOffWeek !== false,
+      });
       const showTodayHighlight = w === thisWeek;
+      const isDark = t.scheme === 'dark';
 
       return (
         <View style={{ width: pagerW, height: PERIODS.length * ROW_H, position: 'relative' }}>
@@ -285,13 +309,13 @@ export default function ScheduleScreen() {
                   width: colW,
                   borderLeftWidth: StyleSheet.hairlineWidth,
                   borderLeftColor: i === 0 ? 'transparent' : `${t.border}80`,
-                  backgroundColor: showTodayHighlight && i + 1 === today ? `${t.primary}08` : 'transparent',
+                  backgroundColor: showTodayHighlight && i + 1 === today ? `${t.primary}0D` : 'transparent',
                 }}
               />
             ))}
           </View>
 
-          {offWeek.map(({ course, slot }) => {
+          {visibleOffWeek.map(({ course, slot }) => {
             const { top, span } = slotSpan(slot.start, slot.end);
             return (
               <View
@@ -303,16 +327,16 @@ export default function ScheduleScreen() {
                   left: (slot.day - 1) * colW + 2,
                   width: colW - 4,
                   borderRadius: 10,
-                  paddingHorizontal: 4,
+                  paddingHorizontal: 3.5,
                   paddingVertical: 5,
                   overflow: 'hidden',
-                  backgroundColor: `${t.surfaceAlt}CC`,
+                  backgroundColor: isDark ? 'rgba(22,34,30,0.68)' : 'rgba(235,241,238,0.82)',
                   borderWidth: 1,
                   borderStyle: 'dashed',
                   borderColor: t.border,
                 }}
               >
-                <Text style={{ fontSize: 9, fontWeight: '700', color: t.textTertiary }}>非本周</Text>
+                <Text style={{ fontSize: 8.5, fontWeight: '700', color: t.textTertiary }}>非本周</Text>
                 <Text
                   style={{ fontSize: 9.5, lineHeight: 12.5, color: t.textTertiary, marginTop: 3 }}
                   numberOfLines={span > 1 ? 6 : 1}
@@ -323,11 +347,40 @@ export default function ScheduleScreen() {
             );
           })}
 
-          {blocks.map(({ course, slot }) => {
+          {visibleBlocks.map(({ course, slot }) => {
             const { top, span } = slotSpan(slot.start, slot.end);
             const c = courseColors(course.colorIndex, t.scheme);
-            const roomText = (slot.room ?? course.room ?? '').trim();
+            const roomText = formatRoomLabel(slot.room ?? course.room);
             const teacherText = (course.teacher ?? '').trim();
+            const ongoing = isSlotOngoing({
+              isCurrentWeek: showTodayHighlight,
+              slotDay: slot.day,
+              todayDay: today,
+              startMin: periodStart(slot.start),
+              endMin: periodEnd(slot.end),
+              nowMin,
+            });
+            if (ongoing) {
+              return (
+                <OngoingCourseBlock
+                  key={slot.id}
+                  top={top * ROW_H + 3}
+                  height={span * ROW_H - 6}
+                  left={(slot.day - 1) * colW + 3}
+                  width={colW - 6}
+                  bg={c.bg}
+                  fg={c.fg}
+                  isDark={isDark}
+                  name={course.name}
+                  roomText={roomText}
+                  teacherText={teacherText}
+                  span={span}
+                  reduced={reduced}
+                  onPress={() => router.push(`/course/${course.id}`)}
+                  onLongPress={() => handleLongPressCourse(course)}
+                />
+              );
+            }
             return (
               <Pressable
                 key={slot.id}
@@ -336,33 +389,38 @@ export default function ScheduleScreen() {
                 delayLongPress={280}
                 style={({ pressed }) => ({
                   position: 'absolute',
+                  zIndex: 1,
                   top: top * ROW_H + 3,
                   height: span * ROW_H - 6,
                   left: (slot.day - 1) * colW + 3,
                   width: colW - 6,
                   backgroundColor: c.bg,
                   borderRadius: 10,
-                  paddingHorizontal: 4,
+                  paddingHorizontal: 3.5,
                   paddingVertical: 5,
                   overflow: 'hidden',
-                  opacity: pressed ? 0.75 : 1,
+                  opacity: pressed ? 0.85 : 1,
                   borderLeftWidth: 2,
                   borderLeftColor: c.fg,
+                  transform: [{ scale: pressed ? 0.965 : 1 }],
                 })}
               >
-                <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '700', color: c.fg }} numberOfLines={span > 1 ? 3 : 1}>
+                <Text
+                  style={{ fontSize: 10.5, lineHeight: 13.5, fontWeight: '700', color: c.fg }}
+                  numberOfLines={span > 1 ? 3 : 1}
+                >
                   {course.name}
                 </Text>
                 {roomText ? (
                   <Text
-                    style={{ fontSize: 8.5, lineHeight: 11, color: c.fg, opacity: 0.82, marginTop: 2 }}
+                    style={{ fontSize: 8.5, lineHeight: 11, color: c.fg, opacity: 0.86, marginTop: 2 }}
                     numberOfLines={span > 1 ? 2 : 1}
                   >
                     {roomText}
                   </Text>
                 ) : null}
                 {teacherText ? (
-                  <Text style={{ fontSize: 8.5, lineHeight: 11, color: c.fg, opacity: 0.74, marginTop: 1 }} numberOfLines={1}>
+                  <Text style={{ fontSize: 8.5, lineHeight: 11, color: c.fg, opacity: 0.78, marginTop: 1 }} numberOfLines={1}>
                     {teacherText}
                   </Text>
                 ) : null}
@@ -372,14 +430,15 @@ export default function ScheduleScreen() {
 
           {weekExams.map(({ exam, window: win, day, start, end }) => {
             const { top, span } = slotSpan(start, end);
-            const isDark = t.scheme === 'dark';
-            const bg = isDark ? 'rgba(217,72,59,0.22)' : '#FCECEB';
-            const fg = isDark ? '#FF8F84' : '#B02A20';
             const timeText = `${fmtHM(win.startMinutes)}-${fmtHM(win.endMinutes)}`;
+            const locText = [formatRoomLabel(exam.location), exam.seat ? `座${exam.seat}` : ''].filter(Boolean).join('·');
             return (
               <Pressable
                 key={`exam-${exam.id}`}
-                onPress={() => router.push('/exams' as never)}
+                onPress={() => {
+                  void Haptics.selectionAsync().catch(() => {});
+                  setSelectedExam({ exam, window: win });
+                }}
                 style={({ pressed }) => ({
                   position: 'absolute',
                   zIndex: 10,
@@ -387,63 +446,52 @@ export default function ScheduleScreen() {
                   height: span * ROW_H - 6,
                   left: (day - 1) * colW + 2,
                   width: colW - 4,
-                  backgroundColor: bg,
+                  backgroundColor: t.examBg,
                   borderRadius: 10,
-                  paddingHorizontal: 4,
+                  paddingHorizontal: 3.5,
                   paddingVertical: 5,
                   overflow: 'hidden',
-                  opacity: pressed ? 0.8 : 1,
+                  opacity: pressed ? 0.84 : 1,
                   borderWidth: 1,
-                  borderColor: '#D9483B',
+                  borderColor: t.examBorder,
                   borderLeftWidth: 3,
-                  borderLeftColor: '#D9483B',
+                  borderLeftColor: t.examBorder,
+                  shadowColor: isDark ? '#000000' : t.examBorder,
+                  shadowOpacity: isDark ? 0.42 : 0.16,
+                  shadowRadius: 6,
+                  shadowOffset: { width: 0, height: 2 },
+                  elevation: 3,
                 })}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                  <View style={{ backgroundColor: '#D9483B', borderRadius: 3, paddingHorizontal: 3, paddingVertical: 1 }}>
-                    <Text style={{ fontSize: 8, fontWeight: '700', color: '#FFFFFF' }}>考</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <View style={{ backgroundColor: t.examBadgeBg, borderRadius: 3, paddingHorizontal: 3, paddingVertical: 1 }}>
+                    <Text style={{ fontSize: 8, fontWeight: '700', color: t.examBadgeFg }}>考</Text>
                   </View>
                   {exam.isResit ? (
-                    <Text style={{ fontSize: 8.5, fontWeight: '700', color: fg }}>补</Text>
+                    <Text style={{ fontSize: 8.5, fontWeight: '700', color: t.examFg }}>补</Text>
                   ) : null}
                 </View>
-                <Text style={{ fontSize: 10.5, lineHeight: 13.5, fontWeight: '700', color: fg, marginTop: 2 }} numberOfLines={span > 1 ? 2 : 1}>
+                <Text
+                  style={{ fontSize: 10, lineHeight: 13, fontWeight: '700', color: t.examFg, marginTop: 2.5 }}
+                  numberOfLines={span > 1 ? 3 : 1}
+                >
                   {exam.course}
                 </Text>
-                <Text style={{ fontSize: 8, lineHeight: 10.5, color: fg, opacity: 0.9, marginTop: 1 }} numberOfLines={1}>
+                <Text style={{ fontSize: 8, lineHeight: 10.5, color: t.examFg, opacity: 0.9, marginTop: 1.5 }} numberOfLines={1}>
                   {timeText}
                 </Text>
-                {exam.location || exam.seat ? (
-                  <Text style={{ fontSize: 8, lineHeight: 10.5, color: fg, opacity: 0.82 }} numberOfLines={span > 1 ? 2 : 1}>
-                    {[exam.location, exam.seat ? `座${exam.seat}` : ''].filter(Boolean).join('·')}
+                {locText ? (
+                  <Text style={{ fontSize: 8, lineHeight: 10.5, color: t.examFg, opacity: 0.84 }} numberOfLines={span > 1 ? 2 : 1}>
+                    {locText}
                   </Text>
                 ) : null}
               </Pressable>
             );
           })}
-
-          {/* 实时当前时间红线 */}
-          {showTodayHighlight && nowLineY !== null ? (
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                zIndex: 20,
-                top: nowLineY - 1,
-                left: (today - 1) * colW,
-                width: colW,
-                flexDirection: 'row',
-                alignItems: 'center',
-              }}
-            >
-              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#D9483B', marginLeft: -3 }} />
-              <View style={{ flex: 1, height: 2, backgroundColor: '#D9483B' }} />
-            </View>
-          ) : null}
         </View>
       );
     },
-    [colW, courses, examsByWeek, handleLongPressCourse, nowLineY, pagerW, router, t, thisWeek, today],
+    [colW, courses, examsByWeek, handleLongPressCourse, nowMin, pagerW, reduced, router, settings.showOffWeek, t, thisWeek, today],
   );
 
   return (
@@ -487,7 +535,7 @@ export default function ScheduleScreen() {
             </Pressable>
           </View>
         </View>
-        {syncHint ? <Text style={{ fontSize: 11.5, color: t.primaryDark, marginTop: 6 }}>{syncHint}</Text> : null}
+        {syncHint ? <Text style={{ fontSize: 11.5, color: t.primary, marginTop: 6 }}>{syncHint}</Text> : null}
 
         {settings.demoSeeded ? (
           <Pressable
@@ -538,9 +586,9 @@ export default function ScheduleScreen() {
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
           >
             <Text style={{ fontSize: 14, fontWeight: '700', color: t.text }}>第 {week} 周</Text>
-            {week > settings.totalWeeks || currentWeekHasExams ? (
-              <View style={{ backgroundColor: '#D9483B18', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
-                <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#D9483B' }}>考试周</Text>
+            {week > safeTotalWeeks || currentWeekHasExams ? (
+              <View style={{ backgroundColor: t.dangerSoft, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                <Text style={{ fontSize: 9.5, fontWeight: '700', color: t.danger }}>考试周</Text>
               </View>
             ) : null}
             <Text style={{ fontSize: 11, color: t.textTertiary }} numberOfLines={1}>
@@ -580,11 +628,11 @@ export default function ScheduleScreen() {
                 paddingHorizontal: 10,
                 paddingVertical: 4,
                 borderRadius: radius.pill,
-                backgroundColor: '#D9483B14',
+                backgroundColor: t.dangerSoft,
               }}
             >
-              <Ionicons name="document-text-outline" size={12} color="#D9483B" />
-              <Text style={{ fontSize: 11, fontWeight: '600', color: '#D9483B' }}>
+              <Ionicons name="document-text-outline" size={12} color={t.danger} />
+              <Text style={{ fontSize: 11, fontWeight: '600', color: t.danger }}>
                 跳到最近考试周（第 {nextExamWeek} 周）
               </Text>
             </Pressable>
@@ -653,8 +701,8 @@ export default function ScheduleScreen() {
           title="看课表前先知道三件事"
           points={[
             '左右跟随手指平滑翻周，点「回到本周」一键弹回当前教学周',
-            '红线指示当前时刻；长按课程卡片可快速编辑或删除',
-            '第 19/20 周等考试周会自动扩展，红色「考」卡片点开看详情',
+            '正在上课的课程方块会自动轻柔放大高亮，左侧圆点标示当前时刻',
+            '第 19/20 周等考试周会自动扩展，纯考试周隐藏「非本周」虚线卡',
           ]}
         />
 
@@ -678,7 +726,7 @@ export default function ScheduleScreen() {
               </View>
             ))}
           </View>
-          <View style={{ width: TIME_COL }}>
+          <View style={{ width: TIME_COL, position: 'relative' }}>
             {PERIODS.map((p) => (
               <View key={p.index} style={{ height: ROW_H, alignItems: 'center', paddingTop: 3 }}>
                 <Text style={{ fontSize: 10, fontWeight: '700', color: t.textTertiary }}>{p.index}</Text>
@@ -686,6 +734,20 @@ export default function ScheduleScreen() {
                 <Text style={{ fontSize: 7.5, color: t.textTertiary, marginTop: 1 }}>{p.end}</Text>
               </View>
             ))}
+            {week === thisWeek && nowLineY !== null ? (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  right: 1,
+                  top: nowLineY - 3,
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: t.primary,
+                }}
+              />
+            ) : null}
           </View>
 
           {/* 右侧原生横向 pagingEnabled 跟随手指翻页 */}
@@ -719,8 +781,8 @@ export default function ScheduleScreen() {
           <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.md }}>
             <Card onPress={() => router.push('/exams' as never)} style={{ gap: 6 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <View style={{ backgroundColor: '#D9483B', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#FFFFFF' }}>考</Text>
+                <View style={{ backgroundColor: t.examBadgeBg, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: t.examBadgeFg }}>考</Text>
                 </View>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: t.text }}>
                   时间待定的考试（{unplacedExams.length} 场）
@@ -766,6 +828,20 @@ export default function ScheduleScreen() {
         )}
       </ScrollView>
 
+      {/* 底部柔和渐变遮罩：让滚入毛玻璃 TabBar 下方的课程卡片自然淡出 */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${t.bgGradient[2]}00`, `${t.bgGradient[2]}D8`, t.bgGradient[2]]}
+        locations={[0, 0.55, 1]}
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: insets.bottom + 104,
+        }}
+      />
+
       <Pressable
         onPress={() => router.push('/course/edit')}
         style={({ pressed }) => ({
@@ -788,7 +864,229 @@ export default function ScheduleScreen() {
       >
         <Ionicons name="add" size={26} color={t.onPrimary} />
       </Pressable>
+
+      <Modal
+        visible={Boolean(selectedExam)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedExam(null)}
+      >
+        <Pressable
+          onPress={() => setSelectedExam(null)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(6, 14, 11, 0.52)',
+            justifyContent: 'flex-end',
+            paddingHorizontal: spacing.md,
+            paddingBottom: Math.max(insets.bottom, spacing.lg),
+          }}
+        >
+          <Pressable onPress={(e) => e.stopPropagation()}>
+            {selectedExam ? (
+              <GlassSurface strong radiusValue={radius.xl} contentStyle={{ padding: spacing.lg, gap: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ backgroundColor: t.examBadgeBg, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: t.examBadgeFg }}>
+                      {selectedExam.exam.isResit ? '缓补考' : '正考'}
+                    </Text>
+                  </View>
+                  <Text style={{ flex: 1, fontSize: 17, fontWeight: '700', color: t.text }} numberOfLines={2}>
+                    {selectedExam.exam.course}
+                  </Text>
+                  <Badge
+                    text={formatExamUrgency(
+                      selectedExam.window,
+                      examDaysLeft(selectedExam.window.dateISO, now),
+                      now.getTime(),
+                    )}
+                    tone={examDaysLeft(selectedExam.window.dateISO, now) <= 2 ? 'warn' : 'primary'}
+                  />
+                </View>
+
+                <View style={{ gap: 6, paddingVertical: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Ionicons name="time-outline" size={15} color={t.textSecondary} />
+                    <Text style={{ fontSize: 13.5, color: t.text }}>
+                      {selectedExam.exam.time || `${selectedExam.window.dateISO} ${fmtHM(selectedExam.window.startMinutes)}-${fmtHM(selectedExam.window.endMinutes)}`}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Ionicons name="location-outline" size={15} color={t.textSecondary} />
+                    <Text style={{ fontSize: 13.5, color: t.text }}>
+                      {[selectedExam.exam.location || '地点待定', selectedExam.exam.seat ? `座位号 ${selectedExam.exam.seat}` : '']
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                  {selectedExam.exam.teacher ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Ionicons name="person-outline" size={15} color={t.textSecondary} />
+                      <Text style={{ fontSize: 13, color: t.textSecondary }}>教师：{selectedExam.exam.teacher}</Text>
+                    </View>
+                  ) : null}
+                  {selectedExam.exam.note ? (
+                    <Text style={{ fontSize: 12, color: t.textTertiary, lineHeight: 18 }}>备注：{selectedExam.exam.note}</Text>
+                  ) : null}
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <PrimaryButton
+                      label={exportingExamIcs ? '导出中…' : '加入日历'}
+                      icon="calendar-outline"
+                      disabled={exportingExamIcs}
+                      onPress={() => {
+                        const target = selectedExam.exam;
+                        setExportingExamIcs(true);
+                        void shareSingleExamIcs(target).finally(() => setExportingExamIcs(false));
+                      }}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <GhostButton
+                      label="全部考试"
+                      icon="list-outline"
+                      onPress={() => {
+                        setSelectedExam(null);
+                        router.push('/exams' as never);
+                      }}
+                    />
+                  </View>
+                </View>
+              </GlassSurface>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </AppBackground>
+  );
+}
+
+function OngoingCourseBlock({
+  top,
+  height,
+  left,
+  width,
+  bg,
+  fg,
+  isDark,
+  name,
+  roomText,
+  teacherText,
+  span,
+  reduced,
+  onPress,
+  onLongPress,
+}: {
+  top: number;
+  height: number;
+  left: number;
+  width: number;
+  bg: string;
+  fg: string;
+  isDark: boolean;
+  name: string;
+  roomText: string;
+  teacherText: string;
+  span: number;
+  reduced: boolean;
+  onPress: () => void;
+  onLongPress: () => void;
+}) {
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    if (reduced) {
+      pulse.value = 0;
+      return;
+    }
+    pulse.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      true,
+    );
+  }, [pulse, reduced]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1.03 + 0.015 * pulse.value }],
+  }));
+
+  const glowBorderStyle = useAnimatedStyle(() => ({
+    opacity: reduced ? 0.9 : 0.55 + 0.45 * pulse.value,
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        {
+          position: 'absolute',
+          zIndex: 8,
+          top,
+          height,
+          left,
+          width,
+          borderRadius: 10,
+          shadowColor: isDark ? '#000000' : fg,
+          shadowOpacity: isDark ? 0.48 : 0.24,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 6,
+        },
+        animStyle,
+      ]}
+    >
+      <Pressable
+        onPress={onPress}
+        onLongPress={onLongPress}
+        delayLongPress={280}
+        style={({ pressed }) => ({
+          flex: 1,
+          backgroundColor: bg,
+          borderRadius: 10,
+          paddingHorizontal: 3.5,
+          paddingVertical: 5,
+          overflow: 'hidden',
+          opacity: pressed ? 0.88 : 1,
+          borderLeftWidth: 3,
+          borderLeftColor: fg,
+        })}
+      >
+        <Text
+          style={{ fontSize: 10.5, lineHeight: 13.5, fontWeight: '800', color: fg }}
+          numberOfLines={span > 1 ? 3 : 1}
+        >
+          {name}
+        </Text>
+        {roomText ? (
+          <Text
+            style={{ fontSize: 8.5, lineHeight: 11, color: fg, opacity: 0.88, marginTop: 2 }}
+            numberOfLines={span > 1 ? 2 : 1}
+          >
+            {roomText}
+          </Text>
+        ) : null}
+        {teacherText ? (
+          <Text style={{ fontSize: 8.5, lineHeight: 11, color: fg, opacity: 0.8, marginTop: 1 }} numberOfLines={1}>
+            {teacherText}
+          </Text>
+        ) : null}
+      </Pressable>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            borderRadius: 10,
+            borderWidth: 1.5,
+            borderColor: fg,
+          },
+          glowBorderStyle,
+        ]}
+      />
+    </Animated.View>
   );
 }
 

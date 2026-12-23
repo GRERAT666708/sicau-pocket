@@ -230,7 +230,7 @@ export default function GradeImportScreen() {
       ) : (
         <View style={{ padding: spacing.lg, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border }}>
           {message ? (
-            <Text style={{ fontSize: 12, color: '#C0392B', marginBottom: 8, lineHeight: 18 }}>{message}</Text>
+            <Text style={{ fontSize: 12, color: t.danger, marginBottom: 8, lineHeight: 18 }}>{message}</Text>
           ) : (
             <Text style={{ fontSize: 11.5, color: t.textTertiary, marginBottom: 8, lineHeight: 17 }}>
               进到「成绩查询 / 我的成绩」页面，等成绩表格显示出来再点下面。

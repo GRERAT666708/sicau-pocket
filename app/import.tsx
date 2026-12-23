@@ -125,10 +125,10 @@ export default function ImportScreen() {
             />
             {syncing && progress ? <SyncProgressCard progress={progress} title="正在同步课表" /> : null}
             {syncError ? (
-              <Text style={{ fontSize: 12, color: '#B02A20', lineHeight: 18 }}>{syncError}</Text>
+              <Text style={{ fontSize: 12, color: t.danger, lineHeight: 18 }}>{syncError}</Text>
             ) : null}
             {syncMessage ? (
-              <Text style={{ fontSize: 12, color: t.primaryDark, lineHeight: 18 }}>{syncMessage}</Text>
+              <Text style={{ fontSize: 12, color: t.primary, lineHeight: 18 }}>{syncMessage}</Text>
             ) : null}
           </Card>
         </Reveal>

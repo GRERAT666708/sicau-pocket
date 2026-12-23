@@ -2,7 +2,7 @@
   "expo": {
     "name": "泥龙课表",
     "slug": "sicau-pocket",
-    "version": "0.11.0",
+    "version": "0.11.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "sicau-pocket",
@@ -15,7 +15,7 @@
         "CFBundleDisplayName": "泥龙课表",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "14",
+      "buildNumber": "15",
       "appleTeamId": "HV6N28UTVZ",
       "entitlements": {
         "com.apple.security.application-groups": [
@@ -33,7 +33,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "versionCode": 58,
+      "versionCode": 59,
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ]
@@ -55,6 +55,12 @@
           "dark": {
             "backgroundColor": "#0E1411"
           }
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": false
         }
       ],
       "./plugins/withScheduleWidget",

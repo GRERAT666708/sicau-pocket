@@ -15,6 +15,26 @@ const RULES = `
 -keep class com.google.android.gms.internal.mlkit_vision_common** { *; }
 -dontwarn com.google.mlkit.**
 -dontwarn com.google.android.gms.internal.mlkit_vision_text**
+
+# Expo Modules / SecureStore / Kotlin 反射元数据（防止 R8 裁剪引发启动崩溃）
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, Signature, InnerClasses, EnclosingMethod
+-keep class kotlin.Metadata { *; }
+-dontwarn expo.modules.**
+-keep class expo.modules.** { *; }
+-keepclassmembers class expo.modules.** { *; }
+-keep class expo.modules.kotlin.** { *; }
+-keep class expo.modules.securestore.** { *; }
+-keepclassmembers class expo.modules.securestore.** { *; }
+
+# AndroidX Biometric & WorkManager（expo-secure-store / expo-background-task 依赖）
+-dontwarn androidx.biometric.**
+-keep class androidx.biometric.** { *; }
+-dontwarn androidx.work.**
+-keep class androidx.work.** { *; }
+
+# Reanimated / Worklets 运行时反射
+-keep class com.swmansion.reanimated.** { *; }
+-keep class com.swmansion.worklets.** { *; }
 `;
 
 module.exports = function withProguardRules(config) {
@@ -23,7 +43,28 @@ module.exports = function withProguardRules(config) {
     async (cfg) => {
       const file = path.join(cfg.modRequest.platformProjectRoot, 'app/proguard-rules.pro');
       const prev = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-      if (!prev.includes('com.google.mlkit.**')) fs.writeFileSync(file, prev + RULES);
+      let next = prev;
+      if (!next.includes('com.google.mlkit.**')) {
+        next += RULES;
+      } else if (!next.includes('expo.modules.securestore.**')) {
+        next += `
+# Expo Modules / SecureStore / Kotlin 反射元数据（防止 R8 裁剪引发启动崩溃）
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, Signature, InnerClasses, EnclosingMethod
+-keep class kotlin.Metadata { *; }
+-keep class expo.modules.securestore.** { *; }
+-keepclassmembers class expo.modules.securestore.** { *; }
+
+# AndroidX Biometric & WorkManager（expo-secure-store / expo-background-task 依赖）
+-dontwarn androidx.biometric.**
+-keep class androidx.biometric.** { *; }
+-dontwarn androidx.work.**
+-keep class androidx.work.** { *; }
+
+# Reanimated / Worklets 运行时反射
+-keep class com.swmansion.worklets.** { *; }
+`;
+      }
+      if (next !== prev) fs.writeFileSync(file, next);
       return cfg;
     },
   ]);

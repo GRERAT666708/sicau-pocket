@@ -61,6 +61,8 @@ export type AppSettings = {
   classReminder?: boolean;
   /** 提前多少分钟提醒：5 / 10 / 15 / 20 / 30 */
   classReminderLead?: number;
+  /** 平时课表是否显示「非本周」虚线课程卡片（默认 true；纯考试周会自动隐藏） */
+  showOffWeek?: boolean;
 };
 
 export type Campus = '雅安' | '成都' | '都江堰';

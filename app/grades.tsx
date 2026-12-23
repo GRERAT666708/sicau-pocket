@@ -132,8 +132,8 @@ export default function GradesScreen() {
         ) : null}
 
         {error ? (
-          <Card style={{ backgroundColor: '#FCECEB', borderColor: 'transparent', gap: 8, marginBottom: spacing.md }}>
-            <Text style={{ fontSize: 12.5, color: '#B02A20', lineHeight: 19 }}>
+          <Card style={{ backgroundColor: t.dangerSoft, borderColor: 'transparent', gap: 8, marginBottom: spacing.md }}>
+            <Text style={{ fontSize: 12.5, color: t.danger, lineHeight: 19 }}>
               {items.length > 0 ? `刷新失败（已保留上次数据）：${error}` : error}
             </Text>
             <GhostButton label="重新获取" icon="refresh-outline" onPress={() => void handleSync()} />
@@ -143,7 +143,7 @@ export default function GradesScreen() {
         {items.length === 0 ? (
           <>
             <Card style={{ backgroundColor: t.primarySoft, borderColor: 'transparent', gap: 10 }}>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: t.primaryDark }}>获取真实成绩与专业排名</Text>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: t.primary }}>获取真实成绩与专业排名</Text>
               <Text style={{ fontSize: 12.5, color: t.text, lineHeight: 20 }}>
                 推荐使用川农统一认证一键同步（含有效学分成绩与两类加权排名）；也可使用内置浏览器手动导入。
               </Text>
@@ -176,7 +176,7 @@ export default function GradesScreen() {
                 <Stat label="平均绩点" value={summary.gpa !== null ? summary.gpa.toFixed(2) : '—'} />
               </View>
               {summary.failed > 0 ? (
-                <Text style={{ fontSize: 11.5, color: '#C0392B', marginTop: 12 }}>
+                <Text style={{ fontSize: 11.5, color: t.danger, marginTop: 12 }}>
                   有 {summary.failed} 门不及格
                 </Text>
               ) : null}
@@ -248,7 +248,7 @@ export default function GradesScreen() {
                         style={{
                           fontSize: 16,
                           fontWeight: '700',
-                          color: it.numeric !== null && it.numeric < 60 ? '#C0392B' : t.primaryDark,
+                          color: it.numeric !== null && it.numeric < 60 ? t.danger : t.primary,
                           minWidth: 46,
                           textAlign: 'right',
                         }}
@@ -308,7 +308,7 @@ function RankingCard({ ranking }: { ranking: GradeRanking }) {
     <Card style={{ gap: 8 }}>
       <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.text }}>{ranking.title}</Text>
       {ranking.summary ? (
-        <Text style={{ fontSize: 12.5, color: t.primaryDark, lineHeight: 19 }}>{ranking.summary}</Text>
+        <Text style={{ fontSize: 12.5, color: t.primary, lineHeight: 19 }}>{ranking.summary}</Text>
       ) : null}
       {ranking.metrics.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -344,7 +344,7 @@ function TermChip({ label, active, onPress }: { label: string; active: boolean; 
         backgroundColor: active ? t.primary : t.surfaceAlt,
       }}
     >
-      <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? '#FFFFFF' : t.textSecondary }}>
+      <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? t.onPrimary : t.textSecondary }}>
         {label}
       </Text>
     </Pressable>

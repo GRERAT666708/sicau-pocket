@@ -193,7 +193,7 @@ export default function CourseDetail() {
                       paddingVertical: 13,
                     }}
                   >
-                    <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>确认删除</Text>
+                    <Text style={{ color: t.onDanger, fontSize: 15, fontWeight: '600' }}>确认删除</Text>
                   </PressScale>
                 </View>
               </Reveal>

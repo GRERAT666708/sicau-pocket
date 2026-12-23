@@ -318,3 +318,41 @@ test('widgetSync: mixes today exam ahead of classes and populates 30-day upcomin
   assert.equal(upcoming.length, 1);
   await clearExams();
 });
+
+test('SicauAuthClient: concurrent fetchCaptcha deduplicates and primes WebVPN only once', async () => {
+  const pngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  let primeCount = 0;
+  let captchaCount = 0;
+
+  const client = new SicauAuthClient({
+    persist: false,
+    executor: async ({ url }) => {
+      await new Promise((r) => setTimeout(r, 15));
+      if (url === 'https://webvpn.sicau.edu.cn') {
+        primeCount += 1;
+        return { status: 200, headers: {}, setCookieHeaders: [], bodyBytes: new Uint8Array() };
+      }
+      if (url.includes('/api/v1/captcha')) {
+        captchaCount += 1;
+        const body = JSON.stringify({
+          code: 200,
+          id: `uuid-${captchaCount}`,
+          data: `data:image/png;base64,${pngB64}`,
+        });
+        return { status: 200, headers: {}, setCookieHeaders: [], bodyBytes: new TextEncoder().encode(body) };
+      }
+      throw new Error(`unexpected url: ${url}`);
+    },
+  });
+
+  const [c1, c2] = await Promise.all([client.fetchCaptcha(), client.fetchCaptcha()]);
+  assert.equal(primeCount, 1);
+  assert.equal(captchaCount, 1);
+  assert.equal(c1.uuid, c2.uuid);
+
+  // Forced refresh should NOT re-prime WebVPN once warmed
+  const c3 = await client.fetchCaptcha(undefined, { force: true });
+  assert.equal(primeCount, 1);
+  assert.equal(captchaCount, 2);
+  assert.equal(c3.uuid, 'uuid-2');
+});

@@ -17,6 +17,14 @@ export type Theme = {
   accent: string;
   accentSoft: string;
   danger: string;
+  dangerSoft: string;
+  onDanger: string;
+  /** 考试卡 100% 不透明高对比色系 */
+  examBg: string;
+  examFg: string;
+  examBorder: string;
+  examBadgeBg: string;
+  examBadgeFg: string;
   shadow: string;
   /** 背景渐变（自上而下柔和渐层） */
   bgGradient: [string, string, string];
@@ -40,44 +48,58 @@ const light: Theme = {
   textSecondary: '#465A53',
   textTertiary: '#647972',
   border: '#DDE7E2',
-  primary: '#2E8B6E',
-  primaryDark: '#226D56',
+  primary: '#267A60',
+  primaryDark: '#1C5E4A',
   primarySoft: '#E2F0EB',
   onPrimary: '#FFFFFF',
-  accent: '#C97B2E',
+  accent: '#B66A1E',
   accentSoft: '#FBEDDC',
-  danger: '#C0443B',
+  danger: '#B8362D',
+  dangerSoft: '#FCECEB',
+  onDanger: '#FFFFFF',
+  examBg: '#FCEBEA',
+  examFg: '#9E231B',
+  examBorder: '#D9483B',
+  examBadgeBg: '#C83B30',
+  examBadgeFg: '#FFFFFF',
   shadow: 'rgba(18, 46, 38, 0.08)',
   bgGradient: ['#F7FBFA', '#EEF5F2', '#E4EEEA'],
-  glassTint: 'rgba(255, 255, 255, 0.72)',
+  glassTint: 'rgba(255, 255, 255, 0.74)',
   glassBorder: 'rgba(255, 255, 255, 0.88)',
   glassHighlight: 'rgba(255, 255, 255, 0.78)',
-  glassStrong: 'rgba(255, 255, 255, 0.86)',
+  glassStrong: 'rgba(255, 255, 255, 0.88)',
 };
 
 const dark: Theme = {
   scheme: 'dark',
-  bg: '#0E1513',
-  bgSoft: '#131C19',
-  surface: '#17221E',
-  surfaceAlt: '#1E2C27',
-  text: '#ECF3F0',
-  textSecondary: '#A8BDB6',
-  textTertiary: '#869F96',
-  border: '#273630',
-  primary: '#6BC4A6',
-  primaryDark: '#4DA88A',
-  primarySoft: '#19322A',
-  onPrimary: '#082018',
-  accent: '#E3A25E',
-  accentSoft: '#33261A',
-  danger: '#E07A72',
-  shadow: 'rgba(0, 0, 0, 0.45)',
-  bgGradient: ['#111917', '#0D1412', '#080D0B'],
-  glassTint: 'rgba(28, 42, 37, 0.66)',
-  glassBorder: 'rgba(255, 255, 255, 0.14)',
-  glassHighlight: 'rgba(255, 255, 255, 0.16)',
-  glassStrong: 'rgba(24, 36, 32, 0.88)',
+  bg: '#0B1210',
+  bgSoft: '#111B18',
+  surface: '#16221E',
+  surfaceAlt: '#20302A',
+  text: '#F0F6F3',
+  textSecondary: '#B6CAC3',
+  textTertiary: '#8FA8A0',
+  border: '#2F433B',
+  primary: '#6ED1AE',
+  primaryDark: '#4EB693',
+  primarySoft: '#1C3B31',
+  onPrimary: '#062017',
+  accent: '#F0B06A',
+  accentSoft: '#3A2B18',
+  danger: '#F28B82',
+  dangerSoft: '#3B1E1F',
+  onDanger: '#210909',
+  examBg: '#3A1F21',
+  examFg: '#FFC2BC',
+  examBorder: '#E56B60',
+  examBadgeBg: '#C23B31',
+  examBadgeFg: '#FFFFFF',
+  shadow: 'rgba(0, 0, 0, 0.5)',
+  bgGradient: ['#101916', '#0B1210', '#070C0A'],
+  glassTint: 'rgba(26, 40, 35, 0.78)',
+  glassBorder: 'rgba(255, 255, 255, 0.16)',
+  glassHighlight: 'rgba(255, 255, 255, 0.14)',
+  glassStrong: 'rgba(22, 34, 30, 0.92)',
 };
 
 export const themes: Record<ColorScheme, Theme> = { light, dark };
@@ -99,15 +121,15 @@ export const spacing = {
   xxl: 32,
 };
 
-/** 课程色板：浅色底 + 深色前景，深色模式下自动降饱和 */
+/** 课程色板：浅色底 + 深色前景；深色模式下采用高明度差莫兰迪色块与清晰亮色前景 */
 export const coursePalette: { bg: string; fg: string; darkBg: string; darkFg: string }[] = [
-  { bg: '#DCEEE7', fg: '#216852', darkBg: '#1B382F', darkFg: '#9ADCC6' },
-  { bg: '#FBE7D3', fg: '#8A4B12', darkBg: '#3B2A19', darkFg: '#F0C48F' },
-  { bg: '#E4E3F7', fg: '#3E3A99', darkBg: '#2A2745', darkFg: '#C2BEF5' },
-  { bg: '#FADDE3', fg: '#9A2F47', darkBg: '#3D1F27', darkFg: '#F3A8B8' },
-  { bg: '#D9EEF4', fg: '#155B70', darkBg: '#16323B', darkFg: '#9BD8E8' },
-  { bg: '#F3ECD3', fg: '#6E5A16', darkBg: '#37301A', darkFg: '#E6D79B' },
-  { bg: '#E2EFD8', fg: '#3D6417', darkBg: '#26361B', darkFg: '#BCE29A' },
+  { bg: '#DCEEE7', fg: '#1F634D', darkBg: '#1E4639', darkFg: '#B4F2DC' },
+  { bg: '#FBE7D3', fg: '#82460F', darkBg: '#473119', darkFg: '#FFD6A6' },
+  { bg: '#E4E3F7', fg: '#3A3592', darkBg: '#312D58', darkFg: '#D6D3FF' },
+  { bg: '#FADDE3', fg: '#912941', darkBg: '#4A2330', darkFg: '#FFC0CF' },
+  { bg: '#D9EEF4', fg: '#135468', darkBg: '#1A3E4C', darkFg: '#B2EAF9' },
+  { bg: '#F3ECD3', fg: '#645112', darkBg: '#42391C', darkFg: '#F6E7AB' },
+  { bg: '#E2EFD8', fg: '#365B13', darkBg: '#2E4420', darkFg: '#D2F2B6' },
 ];
 
 export function courseColors(index: number, scheme: ColorScheme) {
