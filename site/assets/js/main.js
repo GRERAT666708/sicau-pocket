@@ -155,5 +155,102 @@
       watch.forEach(function (el) { io.observe(el); });
     }
   }
+
+  // ---------- 截图放大预览（Lightbox，零依赖） ----------
+  var lbTriggers = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]'));
+  if (lbTriggers.length) {
+    var lb = document.createElement('div');
+    lb.className = 'lightbox';
+    lb.setAttribute('role', 'dialog');
+    lb.setAttribute('aria-modal', 'true');
+    lb.setAttribute('aria-label', '截图放大预览');
+    lb.hidden = true;
+    lb.innerHTML =
+      '<button type="button" class="lightbox-btn lightbox-close" aria-label="关闭预览">&times;</button>' +
+      '<button type="button" class="lightbox-btn lightbox-prev" aria-label="上一张">&#8249;</button>' +
+      '<div class="lightbox-stage">' +
+        '<img class="lightbox-img" alt="">' +
+        '<div class="lightbox-caption"></div>' +
+      '</div>' +
+      '<button type="button" class="lightbox-btn lightbox-next" aria-label="下一张">&#8250;</button>';
+    document.body.appendChild(lb);
+
+    var lbImg = lb.querySelector('.lightbox-img');
+    var lbCap = lb.querySelector('.lightbox-caption');
+    var lbClose = lb.querySelector('.lightbox-close');
+    var lbPrev = lb.querySelector('.lightbox-prev');
+    var lbNext = lb.querySelector('.lightbox-next');
+
+    var activeList = [];
+    var activeIdx = 0;
+    var lastFocused = null;
+
+    var renderLb = function () {
+      var el = activeList[activeIdx];
+      if (!el) return;
+      lbImg.src = el.currentSrc || el.src;
+      var fig = el.closest('figure');
+      var capEl = fig ? fig.querySelector('figcaption') : null;
+      var label = el.getAttribute('data-caption') || (capEl ? capEl.textContent : '') || el.alt || '';
+      lbCap.textContent = activeList.length > 1 ? label + '  (' + (activeIdx + 1) + ' / ' + activeList.length + ')' : label;
+      lbImg.alt = el.alt || label;
+      var single = activeList.length <= 1;
+      lbPrev.hidden = single;
+      lbNext.hidden = single;
+    };
+
+    var openLb = function (trigger) {
+      var group = trigger.getAttribute('data-gallery') || '';
+      activeList = group
+        ? lbTriggers.filter(function (item) { return item.getAttribute('data-gallery') === group; })
+        : [trigger];
+      activeIdx = Math.max(0, activeList.indexOf(trigger));
+      lastFocused = document.activeElement;
+      renderLb();
+      lb.hidden = false;
+      document.body.classList.add('lb-lock');
+      requestAnimationFrame(function () { lb.classList.add('is-open'); });
+      lbClose.focus();
+    };
+
+    var closeLb = function () {
+      lb.classList.remove('is-open');
+      document.body.classList.remove('lb-lock');
+      setTimeout(function () {
+        if (!lb.classList.contains('is-open')) lb.hidden = true;
+      }, 200);
+      if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
+    };
+
+    var stepLb = function (delta) {
+      if (activeList.length <= 1) return;
+      activeIdx = (activeIdx + delta + activeList.length) % activeList.length;
+      renderLb();
+    };
+
+    lbTriggers.forEach(function (el) {
+      el.setAttribute('tabindex', '0');
+      el.addEventListener('click', function () { openLb(el); });
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openLb(el);
+        }
+      });
+    });
+
+    lbClose.addEventListener('click', closeLb);
+    lbPrev.addEventListener('click', function (e) { e.stopPropagation(); stepLb(-1); });
+    lbNext.addEventListener('click', function (e) { e.stopPropagation(); stepLb(1); });
+    lb.addEventListener('click', function (e) {
+      if (e.target === lb || e.target.classList.contains('lightbox-stage')) closeLb();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (lb.hidden) return;
+      if (e.key === 'Escape') closeLb();
+      else if (e.key === 'ArrowLeft') stepLb(-1);
+      else if (e.key === 'ArrowRight') stepLb(1);
+    });
+  }
 })();
 

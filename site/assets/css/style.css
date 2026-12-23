@@ -984,3 +984,150 @@ footer {
   color: var(--ink-500);
   line-height: 1.7;
 }
+
+/* ---------- iPhone / iPad 双画廊与原生 Lightbox ---------- */
+.shots-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 26px 0 12px;
+  flex-wrap: wrap;
+}
+.shots-group-head:first-of-type { margin-top: 4px; }
+.shots-group-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--ink-900);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.shots-group-badge {
+  font-size: 11.8px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--green-100);
+  border: 1px solid var(--pill-border);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.shots-group-hint {
+  font-size: 12.8px;
+  color: var(--ink-300);
+}
+.shots-wide figure {
+  width: 468px;
+  border-radius: 22px;
+  padding: 10px 10px 13px;
+}
+.shots-wide img {
+  border-radius: 14px;
+}
+@media (max-width: 560px) {
+  .shots-wide figure { width: min(330px, 84vw); }
+}
+
+[data-lightbox] {
+  cursor: zoom-in;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(10, 18, 15, 0.84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.lightbox.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.lightbox-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: min(94vw, 1180px);
+  max-height: 92vh;
+}
+.lightbox-img {
+  max-width: 100%;
+  max-height: calc(92vh - 58px);
+  width: auto;
+  height: auto;
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--card);
+}
+.lightbox-caption {
+  color: #ecf3f0;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.lightbox-btn {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(20, 34, 29, 0.68);
+  color: #ecf3f0;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+.lightbox-btn:hover {
+  background: rgba(46, 139, 110, 0.85);
+}
+.lightbox-btn:active {
+  transform: scale(0.94);
+}
+.lightbox-close {
+  top: 18px;
+  right: 18px;
+  font-size: 26px;
+}
+.lightbox-prev {
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.lightbox-next {
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.lightbox-prev:active,
+.lightbox-next:active {
+  transform: translateY(-50%) scale(0.94);
+}
+.lightbox-btn[hidden] { display: none; }
+body.lb-lock { overflow: hidden; }
+@media (max-width: 640px) {
+  .lightbox { padding: 14px; }
+  .lightbox-prev { left: 8px; }
+  .lightbox-next { right: 8px; }
+  .lightbox-close { top: 10px; right: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lightbox, .lightbox-btn { transition: none; }
+}

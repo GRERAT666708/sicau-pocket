@@ -36,15 +36,37 @@
 
 ## 界面预览
 
-> 截图来自 iPhone TestFlight 实拍（已做个人隐私脱敏），与官网 [sicau-pocket.com](https://sicau-pocket.com/) 共用同一份高清图源（`v0.11.0` 新特性见下方说明）。
+> 截图来自 **v0.12.0** iPhone 与 iPad TestFlight 实拍（已脱敏隐去姓名、学号、教师名与考场座位号，并移除测试条目），与官网 [sicau-pocket.com](https://sicau-pocket.com/) 共用同一份高清图源。
 
-| 今天 | 课表 · 一周 | 专注 |
-| :---: | :---: | :---: |
-| <img src="site/assets/img/shot-today.png" width="240" alt="今天页" /> | <img src="site/assets/img/shot-schedule.png" width="240" alt="课表页" /> | <img src="site/assets/img/shot-focus.png" width="240" alt="专注页" /> |
+### iPhone 实拍
 
-| 我的 | 设置 | 空闲教室 |
+| 今天 | 课表 · 一周 | 考试安排 |
 | :---: | :---: | :---: |
-| <img src="site/assets/img/shot-me.png" width="240" alt="我的页" /> | <img src="site/assets/img/shot-settings.png" width="240" alt="设置页" /> | <img src="site/assets/img/shot-classroom.png" width="240" alt="空闲教室" /> |
+| <img src="site/assets/img/shot-today.png" width="220" alt="iPhone 今天页" /> | <img src="site/assets/img/shot-schedule.png" width="220" alt="iPhone 课表页" /> | <img src="site/assets/img/shot-exams.png" width="220" alt="iPhone 考试安排" /> |
+
+| 专注 | 我的 | 设置 | 空闲教室 |
+| :---: | :---: | :---: | :---: |
+| <img src="site/assets/img/shot-focus.png" width="180" alt="iPhone 专注页" /> | <img src="site/assets/img/shot-me.png" width="180" alt="iPhone 我的页" /> | <img src="site/assets/img/shot-settings.png" width="180" alt="iPhone 设置页" /> | <img src="site/assets/img/shot-classroom.png" width="180" alt="iPhone 空闲教室" /> |
+
+### iPad 横屏通用适配
+
+| 课表 · 全周宽屏 | 今天 · 双栏 | 专注 · 双栏 |
+| :---: | :---: | :---: |
+| <img src="site/assets/img/shot-ipad-schedule.png" width="320" alt="iPad 课表页" /> | <img src="site/assets/img/shot-ipad-today.png" width="320" alt="iPad 今天页" /> | <img src="site/assets/img/shot-ipad-focus.png" width="320" alt="iPad 专注页" /> |
+
+<details>
+<summary>展开更多 iPad 横屏截图（考试安排 / 空闲教室 / 我的 / 设置）</summary>
+<br />
+
+| 考试安排 | 空闲教室 |
+| :---: | :---: |
+| <img src="site/assets/img/shot-ipad-exams.png" width="420" alt="iPad 考试安排" /> | <img src="site/assets/img/shot-ipad-classroom.png" width="420" alt="iPad 空闲教室" /> |
+
+| 我的 | 设置 |
+| :---: | :---: |
+| <img src="site/assets/img/shot-ipad-me.png" width="420" alt="iPad 我的页" /> | <img src="site/assets/img/shot-ipad-settings.png" width="420" alt="iPad 设置页" /> |
+
+</details>
 
 <details>
 <summary>桌面小组件样式示意（待换新青玉绿配色图）</summary>
