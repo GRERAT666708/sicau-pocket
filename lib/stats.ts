@@ -55,3 +55,35 @@ export function todaySessions(sessions: FocusSession[]): FocusSession[] {
     .filter((s) => isoDate(new Date(s.endedAt)) === key)
     .sort((a, b) => b.endedAt - a.endedAt);
 }
+
+export type DayBar = {
+  iso: string;
+  label: string;
+  minutes: number;
+  isToday: boolean;
+};
+
+const SHORT_WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+/** 返回近 7 天（含今天）每日专注分钟数，供柱状图渲染 */
+export function last7DaysSeries(sessions: FocusSession[], now = new Date()): DayBar[] {
+  const today = startOfDay(now);
+  const todayIso = isoDate(today);
+  const perDay = new Map<string, number>();
+  for (const s of sessions) {
+    const k = isoDate(new Date(s.endedAt));
+    perDay.set(k, (perDay.get(k) ?? 0) + s.minutes);
+  }
+  const out: DayBar[] = [];
+  for (let i = 6; i >= 0; i -= 1) {
+    const d = addDays(today, -i);
+    const key = isoDate(d);
+    out.push({
+      iso: key,
+      label: key === todayIso ? '今天' : SHORT_WEEKDAYS[d.getDay()],
+      minutes: perDay.get(key) ?? 0,
+      isToday: key === todayIso,
+    });
+  }
+  return out;
+}

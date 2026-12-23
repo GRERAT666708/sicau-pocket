@@ -30,6 +30,7 @@ import { Reveal, useReducedMotion } from '@/components/motion';
 import { SyncProgressCard } from '@/components/SyncProgressCard';
 import { Badge, Card, GhostButton, PrimaryButton, SectionTitle } from '@/components/UIKit';
 import { radius, spacing, type Theme } from '@/constants/theme';
+import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/hooks/useTheme';
 import { useSicauAuthUser } from '@/lib/authHooks';
 import { clearGrades, gradeSummary, saveGrades, useGrades, type GradeItem } from '@/lib/grades';
@@ -147,6 +148,8 @@ function AnimatedNumber({
 
 export default function GradesScreen() {
   const t = useTheme();
+  const layout = useLayout();
+  const isWide = layout.isWide;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const authUser = useSicauAuthUser();
@@ -269,7 +272,10 @@ export default function GradesScreen() {
             flexDirection: 'row',
             alignItems: 'center',
             gap: 8,
-            paddingHorizontal: spacing.lg,
+            width: '100%',
+            maxWidth: layout.dashboardMaxWidth,
+            alignSelf: 'center',
+            paddingHorizontal: isWide ? layout.pagePadding : spacing.lg,
             paddingTop: 8,
             paddingBottom: 8,
           }}
@@ -309,10 +315,15 @@ export default function GradesScreen() {
         </View>
 
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: 4, paddingBottom: Math.max(insets.bottom + 44, 60) }}
+          contentContainerStyle={{
+            paddingHorizontal: isWide ? layout.pagePadding : spacing.lg,
+            paddingTop: 4,
+            paddingBottom: Math.max(insets.bottom + 44, 60),
+          }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          <View style={{ width: '100%', maxWidth: layout.dashboardMaxWidth, alignSelf: 'center' }}>
           <GuideCard
             id="grades"
             icon="ribbon-outline"
@@ -486,64 +497,85 @@ export default function GradesScreen() {
                 </Card>
               </Reveal>
 
-              {/* 专业排名 · 双 KPI 对比卡 */}
-              {hasRankings ? (
-                <Reveal index={1} style={{ marginTop: spacing.xl }}>
-                  <SectionTitle title="专业排名" action={rankMeta} />
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
-                    {normReq ? <RankingKpiCard data={normReq} accent="primary" /> : null}
-                    {normAll ? <RankingKpiCard data={normAll} accent="accent" /> : null}
-                  </View>
-                  {rankDiffNote ? (
-                    <View
+              {/* 专业排名 + 学期趋势：宽横屏并排展示，窄屏纵向堆叠 */}
+              {hasRankings || termTrends.length >= 2 ? (
+                <View
+                  style={
+                    isWide && hasRankings && termTrends.length >= 2
+                      ? { flexDirection: 'row', gap: 18, alignItems: 'flex-start', marginTop: spacing.xl }
+                      : undefined
+                  }
+                >
+                  {hasRankings ? (
+                    <Reveal
+                      index={1}
                       style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 5,
-                        marginTop: 8,
-                        paddingHorizontal: 4,
+                        flex: isWide && termTrends.length >= 2 ? 1 : undefined,
+                        marginTop: isWide && termTrends.length >= 2 ? 0 : spacing.xl,
                       }}
                     >
-                      <Ionicons name="analytics-outline" size={12.5} color={t.textTertiary} />
-                      <Text style={{ fontSize: 11.5, color: t.textTertiary }}>{rankDiffNote}</Text>
-                    </View>
+                      <SectionTitle title="专业排名" action={rankMeta} />
+                      <View style={{ flexDirection: 'row', gap: 10 }}>
+                        {normReq ? <RankingKpiCard data={normReq} accent="primary" /> : null}
+                        {normAll ? <RankingKpiCard data={normAll} accent="accent" /> : null}
+                      </View>
+                      {rankDiffNote ? (
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                            marginTop: 8,
+                            paddingHorizontal: 4,
+                          }}
+                        >
+                          <Ionicons name="analytics-outline" size={12.5} color={t.textTertiary} />
+                          <Text style={{ fontSize: 11.5, color: t.textTertiary }}>{rankDiffNote}</Text>
+                        </View>
+                      ) : null}
+                    </Reveal>
                   ) : null}
-                </Reveal>
+
+                  {termTrends.length >= 2 ? (
+                    <Reveal
+                      index={2}
+                      style={{
+                        flex: isWide && hasRankings ? 1 : undefined,
+                        marginTop: isWide && hasRankings ? 0 : spacing.xl,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md }}>
+                        <Text style={{ fontSize: 17, fontWeight: '700', color: t.text, letterSpacing: 0.2 }}>学期趋势</Text>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            backgroundColor: t.surfaceAlt,
+                            borderRadius: radius.pill,
+                            padding: 2,
+                          }}
+                        >
+                          <MiniSeg
+                            label="加权分"
+                            active={trendMetric === 'average'}
+                            onPress={() => setTrendMetric('average')}
+                          />
+                          <MiniSeg
+                            label="绩点"
+                            active={trendMetric === 'gpa'}
+                            onPress={() => setTrendMetric('gpa')}
+                          />
+                        </View>
+                      </View>
+                      <TermTrendChart points={termTrends} metric={trendMetric} />
+                    </Reveal>
+                  ) : null}
+                </View>
               ) : null}
 
               {warnings && warnings.length > 0 ? (
                 <Text style={{ fontSize: 11.5, color: t.textTertiary, marginTop: 8, lineHeight: 17 }}>
                   提示：{warnings.join('；')}
                 </Text>
-              ) : null}
-
-              {/* 学期趋势迷你折线图 */}
-              {termTrends.length >= 2 ? (
-                <Reveal index={2} style={{ marginTop: spacing.xl }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md }}>
-                    <Text style={{ fontSize: 17, fontWeight: '700', color: t.text, letterSpacing: 0.2 }}>学期趋势</Text>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        backgroundColor: t.surfaceAlt,
-                        borderRadius: radius.pill,
-                        padding: 2,
-                      }}
-                    >
-                      <MiniSeg
-                        label="加权分"
-                        active={trendMetric === 'average'}
-                        onPress={() => setTrendMetric('average')}
-                      />
-                      <MiniSeg
-                        label="绩点"
-                        active={trendMetric === 'gpa'}
-                        onPress={() => setTrendMetric('gpa')}
-                      />
-                    </View>
-                  </View>
-                  <TermTrendChart points={termTrends} metric={trendMetric} />
-                </Reveal>
               ) : null}
 
               {/* 搜索 + 排序 + 学期筛选 */}
@@ -752,6 +784,7 @@ export default function GradesScreen() {
               </View>
             </>
           )}
+          </View>
         </ScrollView>
 
         {/* 课程详情毛玻璃弹层 */}
@@ -926,6 +959,7 @@ function GradeDetailModal({
   onClose: () => void;
 }) {
   const t = useTheme();
+  const layout = useLayout();
   const tier = item ? scoreTier(item.score, item.numeric) : 'neutral';
   const clr = tierColor(tier, t);
 
@@ -946,12 +980,16 @@ function GradeDetailModal({
         style={{
           flex: 1,
           backgroundColor: 'rgba(6, 14, 11, 0.54)',
-          justifyContent: 'flex-end',
-          paddingHorizontal: spacing.md,
-          paddingBottom: Math.max(bottomInset, spacing.lg),
+          justifyContent: layout.isWide ? 'center' : 'flex-end',
+          alignItems: layout.isWide ? 'center' : 'stretch',
+          paddingHorizontal: layout.isWide ? 24 : spacing.md,
+          paddingBottom: layout.isWide ? 0 : Math.max(bottomInset, spacing.lg),
         }}
       >
-        <Pressable onPress={(e) => e.stopPropagation()}>
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          style={layout.isWide ? { width: '100%', maxWidth: 520 } : undefined}
+        >
           {item ? (
             <GlassSurface strong radiusValue={radius.xl} contentStyle={{ padding: spacing.lg, gap: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
@@ -1056,17 +1094,32 @@ function GpaSimulatorModal({
     return `${d > 0 ? `+${d.toFixed(2)}` : d.toFixed(2)}${suffix}`;
   };
 
+  const layout = useLayout();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={layout.isWide ? 'fade' : 'slide'} onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(6, 14, 11, 0.56)' }}
+        style={{
+          flex: 1,
+          justifyContent: layout.isWide ? 'center' : 'flex-end',
+          alignItems: layout.isWide ? 'center' : 'stretch',
+          backgroundColor: 'rgba(6, 14, 11, 0.56)',
+        }}
       >
-        <Pressable style={{ flex: 1 }} onPress={onClose} />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
         <GlassSurface
           strong
           radiusValue={radius.xl}
-          style={{ maxHeight: '84%', marginHorizontal: spacing.sm, marginBottom: Math.max(bottomInset, spacing.md) }}
+          style={{
+            maxHeight: '84%',
+            width: layout.isWide ? '100%' : undefined,
+            maxWidth: layout.isWide ? 540 : undefined,
+            marginHorizontal: layout.isWide ? 24 : spacing.sm,
+            marginBottom: layout.isWide ? 0 : Math.max(bottomInset, spacing.md),
+          }}
           contentStyle={{ padding: spacing.lg, gap: 12 }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

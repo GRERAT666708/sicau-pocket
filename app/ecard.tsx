@@ -303,7 +303,15 @@ export default function EcardScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {header}
-        <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120 }}>
+        <ScrollView
+          contentContainerStyle={{
+            padding: spacing.lg,
+            paddingBottom: 120,
+            width: '100%',
+            maxWidth: 760,
+            alignSelf: 'center',
+          }}
+        >
           <GuideCard
             id="ecard"
             icon="card-outline"

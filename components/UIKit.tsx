@@ -13,6 +13,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, spacing } from '@/constants/theme';
+import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/hooks/useTheme';
 import { AppBackground } from './AppBackground';
 import { GlassPressable, GlassSurface } from './Glass';
@@ -24,19 +25,30 @@ export function Screen({
   padded = true,
   background,
   contentStyle,
+  maxWidth,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
   padded?: boolean;
   background?: string;
   contentStyle?: StyleProp<ViewStyle>;
+  /** 宽屏下内容区最大宽度；传 false 关闭限宽，默认跟随 useLayout().contentMaxWidth */
+  maxWidth?: number | false;
 }) {
   const t = useTheme();
+  const layout = useLayout();
   const insets = useSafeAreaInsets();
+  const resolvedMaxWidth = maxWidth === false ? undefined : (maxWidth ?? layout.contentMaxWidth);
   const inner = (
     <View
       style={[
-        { paddingHorizontal: padded ? spacing.lg : 0, paddingBottom: 120 },
+        {
+          width: '100%',
+          maxWidth: resolvedMaxWidth,
+          alignSelf: 'center',
+          paddingHorizontal: padded ? (layout.isWide ? layout.pagePadding : spacing.lg) : 0,
+          paddingBottom: 120,
+        },
         contentStyle,
       ]}
     >

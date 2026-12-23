@@ -272,6 +272,99 @@ struct NoDataState: View {
   }
 }
 
+struct LargeView: View {
+  let payload: WidgetPayload?
+  let p: Palette
+  var dayStart = false
+
+  private var shown: [WidgetCourse] { Array((payload?.courses ?? []).prefix(7)) }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(alignment: .center) {
+        DatePill(text: payload?.dateLabel ?? "今天", p: p)
+        if let payload {
+          Text(payload.day)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(p.sub)
+        }
+        Spacer()
+        if let payload {
+          Text("第 \(payload.week) 周 · \(payload.courses.count) 门")
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(p.faint)
+        }
+      }
+
+      Divider().opacity(0.35)
+
+      if dayStart {
+        NoDataState(title: "新的一天", subtitle: "打开 App 刷新今天的课表", p: p)
+      } else if let payload {
+        if shown.isEmpty {
+          EmptyState(text: payload.emptyText ?? "今天没课，好好休息", p: p)
+        } else {
+          VStack(alignment: .leading, spacing: 9) {
+            ForEach(shown) { CourseRow(course: $0, p: p, showRoom: true) }
+          }
+          if payload.more > 0 {
+            Text("还有 \(payload.more) 门课程，点开 App 查看完整课表")
+              .font(.system(size: 10.5))
+              .foregroundStyle(p.faint)
+              .padding(.top, 2)
+          }
+        }
+
+        Spacer(minLength: 4)
+
+        if let exam = payload.upcomingExam {
+          HStack(spacing: 8) {
+            Text("考")
+              .font(.system(size: 10, weight: .bold))
+              .foregroundStyle(.white)
+              .padding(.horizontal, 6)
+              .padding(.vertical, 2)
+              .background(Color(hex: "D9483B"), in: RoundedRectangle(cornerRadius: 5))
+            VStack(alignment: .leading, spacing: 1) {
+              Text("\(exam.name) · \(exam.label)")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(Color(hex: "D9483B"))
+                .lineLimit(1)
+              Text([exam.dateLabel, exam.time, exam.location, exam.seat.isEmpty ? "" : "座\(exam.seat)"].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.system(size: 10))
+                .foregroundStyle(p.sub)
+                .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+          }
+          .padding(.horizontal, 10)
+          .padding(.vertical, 7)
+          .background(Color(hex: "D9483B").opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+        }
+
+        HStack {
+          Text(
+            payload.done == true
+              ? (payload.doneText ?? "今日课程已经上完了")
+              : "共 \(payload.courses.count) 门课程"
+          )
+          .font(.system(size: 10.5))
+          .foregroundStyle(p.faint)
+          Spacer()
+          Text("刷新 \(payload.updatedAt)")
+            .font(.system(size: 10.5))
+            .foregroundStyle(p.faint)
+        }
+      } else {
+        NoDataState(title: "还没有课表数据", subtitle: "打开 App 同步一次就好", p: p)
+      }
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 14)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
 struct MediumView: View {
   let payload: WidgetPayload?
   let p: Palette
@@ -462,9 +555,12 @@ struct SicauWidgetView: View {
   var body: some View {
     let p = Palette(scheme: scheme)
     Group {
-      if family == .systemSmall {
+      switch family {
+      case .systemSmall:
         SmallView(payload: entry.payload, p: p, dayStart: entry.dayStart)
-      } else {
+      case .systemLarge:
+        LargeView(payload: entry.payload, p: p, dayStart: entry.dayStart)
+      default:
         MediumView(payload: entry.payload, p: p, dayStart: entry.dayStart)
       }
     }
@@ -477,9 +573,9 @@ struct SicauWidgetView: View {
         .resizable()
         .interpolation(.high)
         .scaledToFit()
-        .frame(width: family == .systemSmall ? 72 : 96)
+        .frame(width: family == .systemSmall ? 72 : family == .systemLarge ? 132 : 96)
         .opacity(scheme == .dark ? 0.09 : 0.10)
-        .offset(x: family == .systemSmall ? 26 : 30, y: family == .systemSmall ? -10 : -16)
+        .offset(x: family == .systemSmall ? 26 : family == .systemLarge ? 36 : 30, y: family == .systemSmall ? -10 : -16)
         .allowsHitTesting(false)
     }
     .widgetURL(URL(string: "sicau-pocket://schedule"))
@@ -495,7 +591,7 @@ struct SicauScheduleWidget: Widget {
     }
     .configurationDisplayName("泥龙课表")
     .description("今天几节课、在哪上，放桌面不用点开 App。")
-    .supportedFamilies([.systemSmall, .systemMedium])
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     .contentMarginsDisabled()
   }
 }

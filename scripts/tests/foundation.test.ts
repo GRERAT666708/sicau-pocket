@@ -26,11 +26,14 @@ import {
 import { normalizeCaptchaInput } from '../../lib/sicauAuth.ts';
 import {
   clampTotalWeeks,
+  dedupeOffWeekSlots,
   filterScheduleForExams,
   formatRoomLabel,
   isSlotOngoing,
   rangesOverlap,
 } from '../../lib/scheduleVisual.ts';
+import { sanitizeTodoText } from '../../lib/focusTodos.ts';
+import { last7DaysSeries } from '../../lib/stats.ts';
 import { coursePalette, themes } from '../../constants/theme.ts';
 
 function luminance(hex: string): number {
@@ -237,13 +240,36 @@ test('sicauAuth: normalizeCaptchaInput trims whitespace and converts full-width 
   assert.equal(normalizeCaptchaInput('9205'), '9205');
 });
 
-test('scheduleVisual: formatRoomLabel strips orphan trailing 室 after room codes', () => {
+test('scheduleVisual: formatRoomLabel strips campus prefix and orphan trailing 室', () => {
   assert.equal(formatRoomLabel('4-B608室'), '4-B608');
   assert.equal(formatRoomLabel('4-A208 室'.replace(' ', '')), '4-A208');
   assert.equal(formatRoomLabel('操场14室'), '操场14');
+  assert.equal(formatRoomLabel('成都校区:4-B406室'), '4-B406');
+  assert.equal(formatRoomLabel('雅安校区：12-302'), '12-302');
+  assert.equal(formatRoomLabel('都江堰校区: A101室'), 'A101');
   assert.equal(formatRoomLabel('自习室'), '自习室');
   assert.equal(formatRoomLabel('活动室'), '活动室');
   assert.equal(formatRoomLabel(''), '');
+});
+
+test('focusTodos: sanitizeTodoText trims, collapses whitespace, and caps length', () => {
+  assert.equal(sanitizeTodoText('  写完\n实验   报告  '), '写完 实验 报告');
+  assert.equal(sanitizeTodoText('a'.repeat(80)).length, 60);
+  assert.equal(sanitizeTodoText('   '), '');
+});
+
+test('scheduleVisual: dedupeOffWeekSlots merges overlapping off-week cards without text collision', () => {
+  const deduped = dedupeOffWeekSlots([
+    { id: 'a', slot: { day: 2, start: 1, end: 2 } },
+    { id: 'b', slot: { day: 2, start: 1, end: 2 } },
+    { id: 'c', slot: { day: 2, start: 3, end: 4 } },
+    { id: 'd', slot: { day: 2, start: 3, end: 5 } },
+  ]);
+  assert.equal(deduped.length, 2);
+  assert.equal(deduped[0].item.id, 'd');
+  assert.equal(deduped[0].extraCount, 1);
+  assert.equal(deduped[1].item.id, 'a');
+  assert.equal(deduped[1].extraCount, 1);
 });
 
 test('theme: light and dark palettes keep opaque exam colors and WCAG AA (>= 4.5:1) contrast', () => {
@@ -263,4 +289,21 @@ test('theme: light and dark palettes keep opaque exam colors and WCAG AA (>= 4.5
     assert.ok(contrastRatio(c.bg, c.fg) >= 4.5, `light coursePalette[${i}]`);
     assert.ok(contrastRatio(c.darkBg, c.darkFg) >= 4.5, `dark coursePalette[${i}]`);
   }
+});
+
+test('stats: last7DaysSeries aggregates daily minutes and marks today', () => {
+  const now = new Date('2026-12-23T12:00:00+08:00');
+  const bars = last7DaysSeries(
+    [
+      { id: '1', tag: '学习', startedAt: now.getTime() - 25 * 60_000, endedAt: now.getTime(), plannedMinutes: 25, minutes: 25, completed: true },
+      { id: '2', tag: '复习', startedAt: now.getTime() - 50 * 60_000, endedAt: now.getTime() - 10_000, plannedMinutes: 45, minutes: 45, completed: true },
+      { id: '3', tag: '阅读', startedAt: now.getTime() - 2 * 86400_000, endedAt: now.getTime() - 2 * 86400_000, plannedMinutes: 30, minutes: 30, completed: true },
+    ],
+    now,
+  );
+  assert.equal(bars.length, 7);
+  assert.equal(bars[6].isToday, true);
+  assert.equal(bars[6].label, '今天');
+  assert.equal(bars[6].minutes, 70);
+  assert.equal(bars[4].minutes, 30);
 });

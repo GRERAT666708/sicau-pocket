@@ -92,3 +92,4 @@ registerHooks({
 
 await import('./foundation.test.ts');
 await import('./academic.test.ts');
+await import('./layout.test.ts');

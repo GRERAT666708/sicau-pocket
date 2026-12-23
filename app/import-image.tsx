@@ -107,6 +107,7 @@ export default function ImportImageScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
       <View
         style={{
           paddingTop: insets.top + 6,
@@ -211,6 +212,7 @@ export default function ImportImageScreen() {
           </Card>
         ) : null}
       </ScrollView>
+      </View>
     </View>
   );
 }

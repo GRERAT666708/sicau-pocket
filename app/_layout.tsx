@@ -9,6 +9,7 @@ import { hydrate, useAppState } from '@/lib/store';
 import { hydrateClassrooms } from '@/lib/classroom';
 import { hydrateGrades } from '@/lib/grades';
 import { hydrateExams } from '@/lib/exams';
+import { hydrateFocusTodos } from '@/lib/focusTodos';
 import { sicauAuth } from '@/lib/sicauAuth';
 import { startWidgetSync } from '@/lib/widgetSync';
 import { ensureMaintenanceTask, startReminderSync } from '@/lib/backgroundTasks';
@@ -122,6 +123,7 @@ function RootContent() {
     void hydrateClassrooms().catch(() => {});
     void hydrateGrades().catch(() => {});
     void hydrateExams().catch(() => {});
+    void hydrateFocusTodos().catch(() => {});
     void sicauAuth.restoreSession().catch(() => {});
   }, []);
 

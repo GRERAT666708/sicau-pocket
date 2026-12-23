@@ -16,10 +16,13 @@ export function AppBackground({
   children,
   style,
   watermark = true,
+  maxWidth,
 }: {
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   watermark?: boolean;
+  /** 宽屏下居中限制内容最大宽度，同时保留全屏渐变与校徽水印 */
+  maxWidth?: number;
 }) {
   const t = useTheme();
 
@@ -39,7 +42,9 @@ export function AppBackground({
           />
         </View>
       ) : null}
-      <View style={{ flex: 1 }}>{children}</View>
+      <View style={{ flex: 1, width: '100%', maxWidth, alignSelf: maxWidth ? 'center' : undefined }}>
+        {children}
+      </View>
     </View>
   );
 }

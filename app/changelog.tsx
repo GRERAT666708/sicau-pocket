@@ -30,7 +30,7 @@ export default function ChangelogScreen() {
   const entries = Object.entries(CHANGELOG).sort(([a], [b]) => compareVersionsDesc(a, b));
 
   return (
-    <AppBackground>
+    <AppBackground maxWidth={760}>
       <View style={{ flex: 1, paddingTop: insets.top }}>
         <View
           style={{

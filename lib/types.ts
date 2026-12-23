@@ -63,6 +63,8 @@ export type AppSettings = {
   classReminderLead?: number;
   /** 平时课表是否显示「非本周」虚线课程卡片（默认 true；纯考试周会自动隐藏） */
   showOffWeek?: boolean;
+  /** 每日专注目标（分钟，默认 60） */
+  focusDailyGoal?: number;
 };
 
 export type Campus = '雅安' | '成都' | '都江堰';

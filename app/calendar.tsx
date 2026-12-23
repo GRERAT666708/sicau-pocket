@@ -69,6 +69,7 @@ export default function CalendarScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
       <View
         style={{
           flexDirection: 'row',
@@ -181,6 +182,7 @@ export default function CalendarScreen() {
           })}
         </Card>
       </ScrollView>
+      </View>
 
       <Modal
         visible={zoom}

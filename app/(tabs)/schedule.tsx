@@ -47,37 +47,34 @@ import {
 import { shareSingleExamIcs } from '@/lib/ics';
 import { PERIODS, PERIOD_GROUPS, periodEnd, periodStart, toMinutes } from '@/lib/periods';
 import { mergeEntries, slotSpan } from '@/lib/schedule';
-import { clampTotalWeeks, filterScheduleForExams, formatRoomLabel, isSlotOngoing } from '@/lib/scheduleVisual';
+import { clampTotalWeeks, dedupeOffWeekSlots, filterScheduleForExams, formatRoomLabel, isSlotOngoing } from '@/lib/scheduleVisual';
 import { sicauAcademic } from '@/lib/sicauAcademic';
 import { actions, currentWeek, useAppState } from '@/lib/store';
 import { groupParsedSlots, toCourses } from '@/lib/timetable';
 import type { Course } from '@/lib/types';
+import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/hooks/useTheme';
 
 const COL_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-const TIME_COL = 32;
-const GROUP_COL = 12;
-const HEADER_H = 48;
-const ROW_H = 70;
 
 /** 把当天分钟数线性映射到课表网格的 Y 像素坐标（含课间插值） */
-function currentTimeY(minutes: number): number | null {
+function currentTimeY(minutes: number, rowH: number): number | null {
   const firstStart = toMinutes(PERIODS[0].start);
   const lastEnd = toMinutes(PERIODS[PERIODS.length - 1].end);
   if (minutes < firstStart - 20 || minutes > lastEnd + 20) return null;
   if (minutes <= firstStart) return 2;
-  if (minutes >= lastEnd) return PERIODS.length * ROW_H - 2;
+  if (minutes >= lastEnd) return PERIODS.length * rowH - 2;
 
   for (let i = 0; i < PERIODS.length; i += 1) {
     const ps = toMinutes(PERIODS[i].start);
     const pe = toMinutes(PERIODS[i].end);
     if (minutes >= ps && minutes <= pe) {
-      return i * ROW_H + ((minutes - ps) / Math.max(1, pe - ps)) * ROW_H;
+      return i * rowH + ((minutes - ps) / Math.max(1, pe - ps)) * rowH;
     }
     if (i + 1 < PERIODS.length) {
       const nextStart = toMinutes(PERIODS[i + 1].start);
       if (minutes > pe && minutes < nextStart) {
-        return (i + 1) * ROW_H;
+        return (i + 1) * rowH;
       }
     }
   }
@@ -88,9 +85,18 @@ type PlacedExam = { exam: ExamItem; window: ExamWindow; day: number; start: numb
 
 export default function ScheduleScreen() {
   const t = useTheme();
+  const layout = useLayout();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
+
+  const isWide = layout.isWide;
+  const isLandscapeWide = layout.isLandscapeWide;
+  const timeCol = isWide ? 48 : 32;
+  const groupCol = isWide ? 22 : 12;
+  const headerH = isWide ? (isLandscapeWide ? 46 : 48) : 48;
+  const rowH = isLandscapeWide ? 64 : isWide ? 74 : 70;
+  const gridPadX = isWide ? 14 : 0;
 
   const { settings, courses } = useAppState();
   const { items: examItems } = useExams();
@@ -127,9 +133,11 @@ export default function ScheduleScreen() {
   const rawWeek = currentWeek(settings, now);
   const thisWeek = Math.min(Math.max(rawWeek, 1), maxWeek);
   const [week, setWeek] = useState(thisWeek);
+  const weekRef = useRef(week);
+  weekRef.current = week;
 
   const pagerRef = useRef<FlatList<number>>(null);
-  const [pagerW, setPagerW] = useState(() => Math.max(200, winW - TIME_COL - GROUP_COL));
+  const [pagerW, setPagerW] = useState(() => Math.max(200, winW - timeCol - groupCol - gridPadX * 2));
   const colW = pagerW / 7;
   const scrollX = useSharedValue((thisWeek - 1) * pagerW);
 
@@ -147,15 +155,27 @@ export default function ScheduleScreen() {
     [maxWeek],
   );
 
-  // 换学期或首次拿到布局宽度时对齐当前周
+  // 仅在切换学期时回到当前教学周
   useEffect(() => {
     setWeek(thisWeek);
+    weekRef.current = thisWeek;
     scrollX.value = (thisWeek - 1) * pagerW;
     const id = requestAnimationFrame(() => {
       pagerRef.current?.scrollToIndex({ index: thisWeek - 1, animated: false });
     });
     return () => cancelAnimationFrame(id);
-  }, [settings.termStart, thisWeek, pagerW, scrollX]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.termStart]);
+
+  // 旋转屏幕或分屏缩放改变宽度时，保持停留在用户当前浏览的周次（不跳回本周）
+  useEffect(() => {
+    const keepWeek = Math.min(Math.max(weekRef.current, 1), maxWeek);
+    scrollX.value = (keepWeek - 1) * pagerW;
+    const id = requestAnimationFrame(() => {
+      pagerRef.current?.scrollToIndex({ index: keepWeek - 1, animated: false });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [maxWeek, pagerW, scrollX]);
 
   const handlePagerScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -223,7 +243,7 @@ export default function ScheduleScreen() {
   const today = dayIndex(now);
   const todayIso = isoDate(now);
   const nowMin = nowMinutes(now);
-  const nowLineY = currentTimeY(nowMin);
+  const nowLineY = currentTimeY(nowMin, rowH);
 
   const handleLongPressCourse = useCallback(
     (course: Course) => {
@@ -281,20 +301,21 @@ export default function ScheduleScreen() {
       const { visibleBlocks, visibleOffWeek } = filterScheduleForExams(blocks, offWeek, weekExams, {
         showOffWeek: settings.showOffWeek !== false,
       });
+      const dedupedOffWeek = dedupeOffWeekSlots(visibleOffWeek);
       const showTodayHighlight = w === thisWeek;
       const isDark = t.scheme === 'dark';
 
       return (
-        <View style={{ width: pagerW, height: PERIODS.length * ROW_H, position: 'relative' }}>
+        <View style={{ width: pagerW, height: PERIODS.length * rowH, position: 'relative' }}>
           {PERIODS.map((p, i) => (
             <View
               key={p.index}
               style={{
                 position: 'absolute',
-                top: i * ROW_H,
+                top: i * rowH,
                 left: 0,
                 right: 0,
-                height: ROW_H,
+                height: rowH,
                 borderTopWidth: StyleSheet.hairlineWidth,
                 borderTopColor: i % 4 === 0 ? t.border : `${t.border}99`,
               }}
@@ -314,31 +335,46 @@ export default function ScheduleScreen() {
             ))}
           </View>
 
-          {visibleOffWeek.map(({ course, slot }) => {
+          {dedupedOffWeek.map(({ item: { course, slot }, extraCount }) => {
             const { top, span } = slotSpan(slot.start, slot.end);
             return (
               <View
                 key={`off-${slot.id}`}
                 style={{
                   position: 'absolute',
-                  top: top * ROW_H + 3,
-                  height: span * ROW_H - 6,
-                  left: (slot.day - 1) * colW + 2,
-                  width: colW - 4,
-                  borderRadius: 10,
-                  paddingHorizontal: 3.5,
-                  paddingVertical: 5,
+                  top: top * rowH + 3,
+                  height: span * rowH - 6,
+                  left: (slot.day - 1) * colW + (isWide ? 4 : 2),
+                  width: colW - (isWide ? 8 : 4),
+                  borderRadius: isWide ? 12 : 10,
+                  paddingHorizontal: isWide ? 10 : 3.5,
+                  paddingVertical: isWide ? 8 : 5,
                   overflow: 'hidden',
-                  backgroundColor: isDark ? 'rgba(22,34,30,0.68)' : 'rgba(235,241,238,0.82)',
+                  backgroundColor: isDark ? 'rgba(22,34,30,0.48)' : 'rgba(235,241,238,0.58)',
                   borderWidth: 1,
                   borderStyle: 'dashed',
-                  borderColor: t.border,
+                  borderColor: `${t.border}99`,
                 }}
               >
-                <Text style={{ fontSize: 8.5, fontWeight: '700', color: t.textTertiary }}>非本周</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                  <Text style={{ fontSize: isWide ? 10 : 8.5, fontWeight: '600', color: t.textTertiary, opacity: 0.85 }}>
+                    非本周
+                  </Text>
+                  {extraCount > 0 ? (
+                    <Text style={{ fontSize: isWide ? 9.5 : 8, fontWeight: '700', color: t.textTertiary, opacity: 0.78 }}>
+                      +{extraCount}
+                    </Text>
+                  ) : null}
+                </View>
                 <Text
-                  style={{ fontSize: 9.5, lineHeight: 12.5, color: t.textTertiary, marginTop: 3 }}
-                  numberOfLines={span > 1 ? 6 : 1}
+                  style={{
+                    fontSize: isWide ? 12 : 9.5,
+                    lineHeight: isWide ? 16 : 12.5,
+                    color: t.textTertiary,
+                    opacity: 0.85,
+                    marginTop: isWide ? 4 : 3,
+                  }}
+                  numberOfLines={span > 1 ? 4 : 1}
                 >
                   {course.name}
                 </Text>
@@ -351,6 +387,7 @@ export default function ScheduleScreen() {
             const c = courseColors(course.colorIndex, t.scheme);
             const roomText = formatRoomLabel(slot.room ?? course.room);
             const teacherText = (course.teacher ?? '').trim();
+            const timeRange = `${fmtHM(periodStart(slot.start))}–${fmtHM(periodEnd(slot.end))}`;
             const ongoing = isSlotOngoing({
               isCurrentWeek: showTodayHighlight,
               slotDay: slot.day,
@@ -363,21 +400,98 @@ export default function ScheduleScreen() {
               return (
                 <OngoingCourseBlock
                   key={slot.id}
-                  top={top * ROW_H + 3}
-                  height={span * ROW_H - 6}
-                  left={(slot.day - 1) * colW + 3}
-                  width={colW - 6}
+                  top={top * rowH + 3}
+                  height={span * rowH - 6}
+                  left={(slot.day - 1) * colW + (isWide ? 4 : 3)}
+                  width={colW - (isWide ? 8 : 6)}
                   bg={c.bg}
                   fg={c.fg}
                   isDark={isDark}
+                  isWide={isWide}
                   name={course.name}
                   roomText={roomText}
                   teacherText={teacherText}
+                  timeRange={timeRange}
                   span={span}
                   reduced={reduced}
                   onPress={() => router.push(`/course/${course.id}`)}
                   onLongPress={() => handleLongPressCourse(course)}
                 />
+              );
+            }
+            if (isWide) {
+              return (
+                <Pressable
+                  key={slot.id}
+                  onPress={() => router.push(`/course/${course.id}`)}
+                  onLongPress={() => handleLongPressCourse(course)}
+                  delayLongPress={280}
+                  style={({ pressed }) => ({
+                    position: 'absolute',
+                    zIndex: 1,
+                    top: top * rowH + 3,
+                    height: span * rowH - 6,
+                    left: (slot.day - 1) * colW + 4,
+                    width: colW - 8,
+                    backgroundColor: c.bg,
+                    borderRadius: 12,
+                    paddingLeft: 15,
+                    paddingRight: 9,
+                    paddingVertical: 8,
+                    overflow: 'hidden',
+                    opacity: pressed ? 0.85 : 1,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: `${c.fg}2E`,
+                    justifyContent: span > 1 ? 'space-between' : 'flex-start',
+                    transform: [{ scale: pressed ? 0.975 : 1 }],
+                  })}
+                >
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      left: 6,
+                      top: 9,
+                      bottom: 9,
+                      width: 3.5,
+                      borderRadius: 2,
+                      backgroundColor: c.fg,
+                    }}
+                  />
+                  <Text
+                    style={{ fontSize: 14, lineHeight: 18, fontWeight: '700', color: c.fg }}
+                    numberOfLines={span > 1 ? 3 : 1}
+                  >
+                    {course.name}
+                  </Text>
+                  {span > 1 ? (
+                    <View style={{ gap: 2.5 }}>
+                      {roomText ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                          <Ionicons name="location-outline" size={11.5} color={c.fg} style={{ opacity: 0.78 }} />
+                          <Text style={{ fontSize: 11.5, lineHeight: 14.5, color: c.fg, opacity: 0.88, flex: 1 }} numberOfLines={1}>
+                            {roomText}
+                          </Text>
+                        </View>
+                      ) : null}
+                      {teacherText ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                          <Ionicons name="person-outline" size={11.5} color={c.fg} style={{ opacity: 0.74 }} />
+                          <Text style={{ fontSize: 11, lineHeight: 14, color: c.fg, opacity: 0.8, flex: 1 }} numberOfLines={1}>
+                            {teacherText}
+                          </Text>
+                        </View>
+                      ) : null}
+                      <Text style={{ fontSize: 10.5, lineHeight: 13, color: c.fg, opacity: 0.65, fontVariant: ['tabular-nums'], marginTop: 1 }} numberOfLines={1}>
+                        {timeRange}
+                      </Text>
+                    </View>
+                  ) : roomText ? (
+                    <Text style={{ fontSize: 10.5, lineHeight: 13.5, color: c.fg, opacity: 0.84, marginTop: 2 }} numberOfLines={1}>
+                      {roomText}
+                    </Text>
+                  ) : null}
+                </Pressable>
               );
             }
             return (
@@ -389,8 +503,8 @@ export default function ScheduleScreen() {
                 style={({ pressed }) => ({
                   position: 'absolute',
                   zIndex: 1,
-                  top: top * ROW_H + 3,
-                  height: span * ROW_H - 6,
+                  top: top * rowH + 3,
+                  height: span * rowH - 6,
                   left: (slot.day - 1) * colW + 3,
                   width: colW - 6,
                   backgroundColor: c.bg,
@@ -419,7 +533,10 @@ export default function ScheduleScreen() {
                   </Text>
                 ) : null}
                 {teacherText ? (
-                  <Text style={{ fontSize: 8.5, lineHeight: 11, color: c.fg, opacity: 0.78, marginTop: 1 }} numberOfLines={1}>
+                  <Text
+                    style={{ fontSize: 8.5, lineHeight: 11, color: c.fg, opacity: 0.78, marginTop: 1 }}
+                    numberOfLines={1}
+                  >
                     {teacherText}
                   </Text>
                 ) : null}
@@ -441,20 +558,22 @@ export default function ScheduleScreen() {
                 style={({ pressed }) => ({
                   position: 'absolute',
                   zIndex: 10,
-                  top: top * ROW_H + 3,
-                  height: span * ROW_H - 6,
-                  left: (day - 1) * colW + 2,
-                  width: colW - 4,
+                  top: top * rowH + 3,
+                  height: span * rowH - 6,
+                  left: (day - 1) * colW + (isWide ? 4 : 2),
+                  width: colW - (isWide ? 8 : 4),
                   backgroundColor: t.examBg,
-                  borderRadius: 10,
-                  paddingHorizontal: 3.5,
-                  paddingVertical: 5,
+                  borderRadius: isWide ? 12 : 10,
+                  paddingLeft: isWide ? 15 : 3.5,
+                  paddingRight: isWide ? 9 : 3.5,
+                  paddingVertical: isWide ? 8 : 5,
                   overflow: 'hidden',
                   opacity: pressed ? 0.84 : 1,
-                  borderWidth: 1,
+                  borderWidth: isWide ? StyleSheet.hairlineWidth : 1,
                   borderColor: t.examBorder,
-                  borderLeftWidth: 3,
+                  borderLeftWidth: isWide ? StyleSheet.hairlineWidth : 3,
                   borderLeftColor: t.examBorder,
+                  justifyContent: isWide && span > 1 ? 'space-between' : 'flex-start',
                   shadowColor: isDark ? '#000000' : t.examBorder,
                   shadowOpacity: isDark ? 0.42 : 0.16,
                   shadowRadius: 6,
@@ -462,46 +581,214 @@ export default function ScheduleScreen() {
                   elevation: 3,
                 })}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                  <View style={{ backgroundColor: t.examBadgeBg, borderRadius: 3, paddingHorizontal: 3, paddingVertical: 1 }}>
-                    <Text style={{ fontSize: 8, fontWeight: '700', color: t.examBadgeFg }}>考</Text>
+                {isWide ? (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      left: 6,
+                      top: 9,
+                      bottom: 9,
+                      width: 3.5,
+                      borderRadius: 2,
+                      backgroundColor: t.examBorder,
+                    }}
+                  />
+                ) : null}
+                <View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    <View style={{ backgroundColor: t.examBadgeBg, borderRadius: 4, paddingHorizontal: isWide ? 5 : 3, paddingVertical: 1 }}>
+                      <Text style={{ fontSize: isWide ? 9.5 : 8, fontWeight: '700', color: t.examBadgeFg }}>考</Text>
+                    </View>
+                    {exam.isResit ? (
+                      <Text style={{ fontSize: isWide ? 9.5 : 8.5, fontWeight: '700', color: t.examFg }}>补</Text>
+                    ) : null}
                   </View>
-                  {exam.isResit ? (
-                    <Text style={{ fontSize: 8.5, fontWeight: '700', color: t.examFg }}>补</Text>
+                  <Text
+                    style={{ fontSize: isWide ? 13 : 10, lineHeight: isWide ? 17 : 13, fontWeight: '700', color: t.examFg, marginTop: isWide ? 5 : 2.5 }}
+                    numberOfLines={span > 1 ? 3 : 1}
+                  >
+                    {exam.course}
+                  </Text>
+                </View>
+                <View style={{ gap: 1.5 }}>
+                  <Text style={{ fontSize: isWide ? 10.5 : 8, lineHeight: isWide ? 13.5 : 10.5, color: t.examFg, opacity: 0.9, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+                    {timeText}
+                  </Text>
+                  {locText ? (
+                    <Text style={{ fontSize: isWide ? 10.5 : 8, lineHeight: isWide ? 13.5 : 10.5, color: t.examFg, opacity: 0.84 }} numberOfLines={span > 1 ? 2 : 1}>
+                      {locText}
+                    </Text>
                   ) : null}
                 </View>
-                <Text
-                  style={{ fontSize: 10, lineHeight: 13, fontWeight: '700', color: t.examFg, marginTop: 2.5 }}
-                  numberOfLines={span > 1 ? 3 : 1}
-                >
-                  {exam.course}
-                </Text>
-                <Text style={{ fontSize: 8, lineHeight: 10.5, color: t.examFg, opacity: 0.9, marginTop: 1.5 }} numberOfLines={1}>
-                  {timeText}
-                </Text>
-                {locText ? (
-                  <Text style={{ fontSize: 8, lineHeight: 10.5, color: t.examFg, opacity: 0.84 }} numberOfLines={span > 1 ? 2 : 1}>
-                    {locText}
-                  </Text>
-                ) : null}
               </Pressable>
             );
           })}
         </View>
       );
     },
-    [colW, courses, examsByWeek, handleLongPressCourse, nowMin, pagerW, reduced, router, settings.showOffWeek, t, thisWeek, today],
+    [colW, courses, examsByWeek, handleLongPressCourse, isWide, nowMin, pagerW, reduced, router, rowH, settings.showOffWeek, t, thisWeek, today],
   );
 
   return (
     <AppBackground>
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: spacing.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View>
+      <View style={{ paddingTop: insets.top + (isLandscapeWide ? 4 : 8), paddingHorizontal: isWide ? layout.pagePadding : spacing.lg }}>
+        {isLandscapeWide ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 2 }}>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={{ fontSize: 22, fontWeight: '700', color: t.text }}>课表</Text>
+              <Text style={{ fontSize: 11.5, color: t.textTertiary, marginTop: 1 }} numberOfLines={1}>
+                {settings.termName}
+              </Text>
+            </View>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                width: 390,
+                backgroundColor: t.surface,
+                borderRadius: radius.pill,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: t.border,
+                paddingHorizontal: 4,
+                paddingVertical: 3,
+              }}
+            >
+              <Pressable onPress={() => goWeek(week - 1)} style={navBtnSmall} hitSlop={8}>
+                <Ionicons name="chevron-back" size={16} color={t.textSecondary} />
+              </Pressable>
+              <Pressable
+                onPress={() => goWeek(thisWeek)}
+                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '700', color: t.text }}>第 {week} 周</Text>
+                {week > safeTotalWeeks || currentWeekHasExams ? (
+                  <View style={{ backgroundColor: t.dangerSoft, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                    <Text style={{ fontSize: 9.5, fontWeight: '700', color: t.danger }}>考试周</Text>
+                  </View>
+                ) : null}
+                <Text style={{ fontSize: 11, color: t.textTertiary }} numberOfLines={1}>
+                  {formatMD(currentDates[0])} ~ {formatMD(currentDates[6])} · {currentTotal} 节
+                </Text>
+              </Pressable>
+              <Pressable onPress={() => goWeek(week + 1)} style={navBtnSmall} hitSlop={8}>
+                <Ionicons name="chevron-forward" size={16} color={t.textSecondary} />
+              </Pressable>
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {week !== thisWeek ? (
+                <Pressable
+                  onPress={() => goWeek(thisWeek)}
+                  style={{
+                    height: 34,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    paddingHorizontal: 10,
+                    borderRadius: radius.pill,
+                    backgroundColor: t.primarySoft,
+                  }}
+                >
+                  <Ionicons name="today-outline" size={13} color={t.primary} />
+                  <Text style={{ fontSize: 11.5, fontWeight: '600', color: t.primary }}>本周</Text>
+                </Pressable>
+              ) : null}
+              {nextExamWeek && nextExamWeek !== week ? (
+                <Pressable
+                  onPress={() => goWeek(nextExamWeek)}
+                  style={{
+                    height: 34,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    paddingHorizontal: 10,
+                    borderRadius: radius.pill,
+                    backgroundColor: t.dangerSoft,
+                  }}
+                >
+                  <Ionicons name="document-text-outline" size={13} color={t.danger} />
+                  <Text style={{ fontSize: 11.5, fontWeight: '600', color: t.danger }}>
+                    考试周（{nextExamWeek}）
+                  </Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() => void handleQuickSync()}
+                style={{
+                  height: 34,
+                  paddingHorizontal: 11,
+                  borderRadius: 12,
+                  backgroundColor: t.primarySoft,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <Ionicons name="sync-outline" size={15} color={t.primary} />
+                <Text style={{ fontSize: 12, fontWeight: '600', color: t.primary }}>
+                  {syncing ? '同步中' : authUser ? '同步' : '登录'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/settings')}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 12,
+                  backgroundColor: t.surfaceAlt,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="options-outline" size={18} color={t.textSecondary} />
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <View style={{ flexShrink: 1 }}>
             <Text style={{ fontSize: 24, fontWeight: '700', color: t.text }}>课表</Text>
-            <Text style={{ fontSize: 12, color: t.textTertiary, marginTop: 3 }}>{settings.termName}</Text>
+            <Text style={{ fontSize: 12, color: t.textTertiary, marginTop: 2 }}>{settings.termName}</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {isWide && week !== thisWeek ? (
+              <Pressable
+                onPress={() => goWeek(thisWeek)}
+                style={{
+                  height: 36,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 10,
+                  borderRadius: radius.pill,
+                  backgroundColor: t.primarySoft,
+                }}
+              >
+                <Ionicons name="today-outline" size={13} color={t.primary} />
+                <Text style={{ fontSize: 11.5, fontWeight: '600', color: t.primary }}>回到本周</Text>
+              </Pressable>
+            ) : null}
+            {isWide && nextExamWeek && nextExamWeek !== week ? (
+              <Pressable
+                onPress={() => goWeek(nextExamWeek)}
+                style={{
+                  height: 36,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 10,
+                  borderRadius: radius.pill,
+                  backgroundColor: t.dangerSoft,
+                }}
+              >
+                <Ionicons name="document-text-outline" size={13} color={t.danger} />
+                <Text style={{ fontSize: 11.5, fontWeight: '600', color: t.danger }}>
+                  跳到考试周（{nextExamWeek}）
+                </Text>
+              </Pressable>
+            ) : null}
             <Pressable
               onPress={() => void handleQuickSync()}
               style={{
@@ -534,6 +821,7 @@ export default function ScheduleScreen() {
             </Pressable>
           </View>
         </View>
+        )}
         {syncHint ? <Text style={{ fontSize: 11.5, color: t.primary, marginTop: 6 }}>{syncHint}</Text> : null}
 
         {settings.demoSeeded ? (
@@ -564,10 +852,15 @@ export default function ScheduleScreen() {
           </Pressable>
         ) : null}
 
+        {!isLandscapeWide ? (
+        <>
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
+            alignSelf: isWide ? 'center' : 'stretch',
+            width: isWide ? '100%' : undefined,
+            maxWidth: isWide ? 520 : undefined,
             marginTop: spacing.sm + 2,
             backgroundColor: t.surface,
             borderRadius: radius.pill,
@@ -599,6 +892,7 @@ export default function ScheduleScreen() {
           </Pressable>
         </View>
 
+        {!isWide ? (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
           {week !== thisWeek ? (
             <Pressable
@@ -637,11 +931,23 @@ export default function ScheduleScreen() {
             </Pressable>
           ) : null}
         </View>
+        ) : null}
+        </>
+        ) : null}
       </View>
 
       {/* 吸顶星期与日期表头（跟随手指横向 1:1 滑动，竖向滚到晚上也不跑掉） */}
-      <View style={{ flexDirection: 'row', marginTop: 4, height: HEADER_H }}>
-        <View style={{ width: GROUP_COL + TIME_COL }} />
+      <View
+        style={{
+          flexDirection: 'row',
+          marginTop: isLandscapeWide ? 2 : 4,
+          height: headerH,
+          paddingHorizontal: gridPadX,
+          borderBottomWidth: isWide ? StyleSheet.hairlineWidth : 0,
+          borderBottomColor: t.border,
+        }}
+      >
+        <View style={{ width: groupCol + timeCol }} />
         <View
           style={{ flex: 1, overflow: 'hidden' }}
           onLayout={(e) => {
@@ -649,7 +955,7 @@ export default function ScheduleScreen() {
             if (w > 0 && Math.abs(w - pagerW) > 1) setPagerW(w);
           }}
         >
-          <Animated.View style={[{ flexDirection: 'row', height: HEADER_H }, headerShiftStyle]}>
+          <Animated.View style={[{ flexDirection: 'row', height: headerH }, headerShiftStyle]}>
             {weekList.map((w) => {
               const dates = weekDates(settings.termStart, w);
               return (
@@ -658,16 +964,16 @@ export default function ScheduleScreen() {
                     const isToday = isoDate(d) === todayIso;
                     return (
                       <View key={i} style={{ width: colW, alignItems: 'center', justifyContent: 'flex-end' }}>
-                        <Text style={{ fontSize: 9.5, color: isToday ? t.primary : t.textTertiary }}>
+                        <Text style={{ fontSize: isWide ? 11.5 : 9.5, color: isToday ? t.primary : t.textTertiary, fontWeight: isWide ? '600' : '400' }}>
                           {COL_LABELS[i] ?? ''}
                         </Text>
                         <View
                           style={{
                             marginTop: 3,
-                            minWidth: 20,
-                            height: 20,
-                            paddingHorizontal: 3,
-                            borderRadius: 8,
+                            minWidth: isWide ? 24 : 20,
+                            height: isWide ? 24 : 20,
+                            paddingHorizontal: 4,
+                            borderRadius: isWide ? 10 : 8,
                             alignItems: 'center',
                             justifyContent: 'center',
                             backgroundColor: isToday ? t.primary : 'transparent',
@@ -675,7 +981,7 @@ export default function ScheduleScreen() {
                         >
                           <Text
                             style={{
-                              fontSize: 10.5,
+                              fontSize: isWide ? 12 : 10.5,
                               fontWeight: isToday ? '700' : '500',
                               color: isToday ? t.onPrimary : t.textSecondary,
                             }}
@@ -705,32 +1011,32 @@ export default function ScheduleScreen() {
           ]}
         />
 
-        <View style={{ flexDirection: 'row' }}>
+        <View style={{ flexDirection: 'row', paddingHorizontal: gridPadX }}>
           {/* 左侧固定分组 + 节次时间栏 */}
-          <View style={{ width: GROUP_COL }}>
+          <View style={{ width: groupCol }}>
             {PERIOD_GROUPS.map((g) => (
               <View
                 key={g.label}
                 style={{
-                  height: (g.to - g.from + 1) * ROW_H,
+                  height: (g.to - g.from + 1) * rowH,
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderTopWidth: g.from === 1 ? 0 : StyleSheet.hairlineWidth,
                   borderTopColor: t.border,
                 }}
               >
-                <Text style={{ fontSize: 9, color: t.textTertiary, lineHeight: 11, textAlign: 'center' }}>
+                <Text style={{ fontSize: isWide ? 10.5 : 9, color: t.textTertiary, lineHeight: isWide ? 13.5 : 11, textAlign: 'center' }}>
                   {g.label.split('').join('\n')}
                 </Text>
               </View>
             ))}
           </View>
-          <View style={{ width: TIME_COL, position: 'relative' }}>
+          <View style={{ width: timeCol, position: 'relative' }}>
             {PERIODS.map((p) => (
-              <View key={p.index} style={{ height: ROW_H, alignItems: 'center', paddingTop: 3 }}>
-                <Text style={{ fontSize: 10, fontWeight: '700', color: t.textTertiary }}>{p.index}</Text>
-                <Text style={{ fontSize: 7.5, color: t.textTertiary, marginTop: 3 }}>{p.start}</Text>
-                <Text style={{ fontSize: 7.5, color: t.textTertiary, marginTop: 1 }}>{p.end}</Text>
+              <View key={p.index} style={{ height: rowH, alignItems: 'center', paddingTop: 4 }}>
+                <Text style={{ fontSize: isWide ? 12 : 10, fontWeight: '700', color: t.textTertiary }}>{p.index}</Text>
+                <Text style={{ fontSize: isWide ? 9.5 : 7.5, color: t.textTertiary, marginTop: 3 }}>{p.start}</Text>
+                <Text style={{ fontSize: isWide ? 9.5 : 7.5, color: t.textTertiary, marginTop: 1 }}>{p.end}</Text>
               </View>
             ))}
             {week === thisWeek && nowLineY !== null ? (
@@ -827,17 +1133,17 @@ export default function ScheduleScreen() {
         )}
       </ScrollView>
 
-      {/* 底部柔和渐变遮罩：让滚入毛玻璃 TabBar 下方的课程卡片自然淡出 */}
+      {/* 底部柔和轻量渐变遮罩：保留足够透明度让课表色彩穿过液态玻璃底栏产生真实折射 */}
       <LinearGradient
         pointerEvents="none"
-        colors={[`${t.bgGradient[2]}00`, `${t.bgGradient[2]}D8`, t.bgGradient[2]]}
-        locations={[0, 0.55, 1]}
+        colors={[`${t.bgGradient[2]}00`, `${t.bgGradient[2]}40`, `${t.bgGradient[2]}78`]}
+        locations={[0, 0.6, 1]}
         style={{
           position: 'absolute',
           left: 0,
           right: 0,
           bottom: 0,
-          height: insets.bottom + 104,
+          height: insets.bottom + 72,
         }}
       />
 
@@ -845,10 +1151,10 @@ export default function ScheduleScreen() {
         onPress={() => router.push('/course/edit')}
         style={({ pressed }) => ({
           position: 'absolute',
-          right: 18,
-          bottom: 100,
-          width: 52,
-          height: 52,
+          right: isWide ? 28 : 18,
+          bottom: isWide ? Math.max(insets.bottom + 14, 24) : 100,
+          width: isWide ? 56 : 52,
+          height: isWide ? 56 : 52,
           borderRadius: 20,
           backgroundColor: t.primary,
           alignItems: 'center',
@@ -875,12 +1181,16 @@ export default function ScheduleScreen() {
           style={{
             flex: 1,
             backgroundColor: 'rgba(6, 14, 11, 0.52)',
-            justifyContent: 'flex-end',
-            paddingHorizontal: spacing.md,
-            paddingBottom: Math.max(insets.bottom, spacing.lg),
+            justifyContent: isWide ? 'center' : 'flex-end',
+            alignItems: isWide ? 'center' : 'stretch',
+            paddingHorizontal: isWide ? 24 : spacing.md,
+            paddingBottom: isWide ? 0 : Math.max(insets.bottom, spacing.lg),
           }}
         >
-          <Pressable onPress={(e) => e.stopPropagation()}>
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={isWide ? { width: '100%', maxWidth: 460 } : undefined}
+          >
             {selectedExam ? (
               <GlassSurface strong radiusValue={radius.xl} contentStyle={{ padding: spacing.lg, gap: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -972,9 +1282,11 @@ function OngoingCourseBlock({
   bg,
   fg,
   isDark,
+  isWide,
   name,
   roomText,
   teacherText,
+  timeRange,
   span,
   reduced,
   onPress,
@@ -987,9 +1299,11 @@ function OngoingCourseBlock({
   bg: string;
   fg: string;
   isDark: boolean;
+  isWide: boolean;
   name: string;
   roomText: string;
   teacherText: string;
+  timeRange: string;
   span: number;
   reduced: boolean;
   onPress: () => void;
@@ -1090,48 +1404,58 @@ function OngoingCourseBlock({
           style={({ pressed }) => ({
             flex: 1,
             backgroundColor: bg,
-            borderRadius: 8.6,
-            paddingHorizontal: 3.5,
-            paddingVertical: 4.5,
+            borderRadius: isWide ? 10 : 8.6,
+            paddingHorizontal: isWide ? 10 : 3.5,
+            paddingVertical: isWide ? 7 : 4.5,
+            justifyContent: isWide && span > 1 ? 'space-between' : 'flex-start',
             overflow: 'hidden',
             opacity: pressed ? 0.9 : 1,
           })}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 1.5 }}>
-            <Animated.View
-              style={[
-                {
-                  width: 5,
-                  height: 5,
-                  borderRadius: 2.5,
-                  backgroundColor: isDark ? '#7DD3FC' : '#0284C7',
-                },
-                dotStyle,
-              ]}
-            />
-            <Text style={{ fontSize: 7.5, fontWeight: '800', color: fg, opacity: 0.9 }} numberOfLines={1}>
-              上课中
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: isWide ? 4 : 3, marginBottom: isWide ? 3 : 1.5 }}>
+              <Animated.View
+                style={[
+                  {
+                    width: isWide ? 6 : 5,
+                    height: isWide ? 6 : 5,
+                    borderRadius: isWide ? 3 : 2.5,
+                    backgroundColor: isDark ? '#7DD3FC' : '#0284C7',
+                  },
+                  dotStyle,
+                ]}
+              />
+              <Text style={{ fontSize: isWide ? 10 : 7.5, fontWeight: '800', color: fg, opacity: 0.9 }} numberOfLines={1}>
+                上课中
+              </Text>
+            </View>
+            <Text
+              style={{ fontSize: isWide ? 13.5 : 10.5, lineHeight: isWide ? 17.5 : 13.5, fontWeight: '800', color: fg }}
+              numberOfLines={span > 1 ? 3 : 1}
+            >
+              {name}
             </Text>
           </View>
-          <Text
-            style={{ fontSize: 10.5, lineHeight: 13.5, fontWeight: '800', color: fg }}
-            numberOfLines={span > 1 ? 3 : 1}
-          >
-            {name}
-          </Text>
-          {roomText ? (
-            <Text
-              style={{ fontSize: 8.5, lineHeight: 11, color: fg, opacity: 0.88, marginTop: 1.5 }}
-              numberOfLines={span > 1 ? 2 : 1}
-            >
-              {roomText}
-            </Text>
-          ) : null}
-          {teacherText ? (
-            <Text style={{ fontSize: 8.5, lineHeight: 11, color: fg, opacity: 0.8, marginTop: 1 }} numberOfLines={1}>
-              {teacherText}
-            </Text>
-          ) : null}
+          <View style={{ gap: isWide ? 2 : 1 }}>
+            {roomText ? (
+              <Text
+                style={{ fontSize: isWide ? 11 : 8.5, lineHeight: isWide ? 14 : 11, color: fg, opacity: 0.88 }}
+                numberOfLines={span > 1 ? 1 : 1}
+              >
+                {roomText}
+              </Text>
+            ) : null}
+            {teacherText ? (
+              <Text style={{ fontSize: isWide ? 10.5 : 8.5, lineHeight: isWide ? 13.5 : 11, color: fg, opacity: 0.8 }} numberOfLines={1}>
+                {teacherText}
+              </Text>
+            ) : null}
+            {isWide && span > 1 ? (
+              <Text style={{ fontSize: 10, lineHeight: 13, color: fg, opacity: 0.68, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+                {timeRange}
+              </Text>
+            ) : null}
+          </View>
         </Pressable>
       </View>
     </Animated.View>

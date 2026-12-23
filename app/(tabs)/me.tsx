@@ -12,6 +12,7 @@ import { IOS_INSTALL_PAGE, downloadApk, installApk, supportsInAppInstall } from 
 import { formatSize, useUpdate } from '@/lib/update';
 import { effectiveCampus } from '@/lib/campusState';
 import { useSicauAuthUser } from '@/lib/authHooks';
+import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/hooks/useTheme';
 import { AppBackground } from '@/components/AppBackground';
 import { GlassPressable, GlassSurface } from '@/components/Glass';
@@ -43,6 +44,8 @@ const SERVICES: {
 
 export default function MeScreen() {
   const t = useTheme();
+  const layout = useLayout();
+  const isWide = layout.isWide;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, settings, courses, sessions } = useAppState();
@@ -95,9 +98,14 @@ export default function MeScreen() {
   return (
     <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: spacing.lg, paddingBottom: 130 }}
+      contentContainerStyle={{
+        paddingTop: insets.top + 12,
+        paddingHorizontal: isWide ? layout.pagePadding : spacing.lg,
+        paddingBottom: 130,
+      }}
       showsVerticalScrollIndicator={false}
     >
+      <View style={{ width: '100%', maxWidth: isWide ? 840 : undefined, alignSelf: 'center' }}>
       <Reveal index={0}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={{ fontSize: 24, fontWeight: '700', color: t.text }}>我的</Text>
@@ -260,7 +268,7 @@ export default function MeScreen() {
             <GlassPressable
               key={s.key}
               onPress={() => router.push(ROUTES[s.key] ?? (`/campus/${s.key}` as Href))}
-              style={{ width: '48%' }}
+              style={{ width: isWide ? '31.8%' : '48%' }}
               radiusValue={radius.md}
               intensity={18}
               contentStyle={{ paddingVertical: 15, paddingHorizontal: 12, gap: 9 }}
@@ -329,6 +337,7 @@ export default function MeScreen() {
         {`泥龙课表 v${APP_VERSION} · 四川农业大学校园助手`}
       </Text>
       </Reveal>
+      </View>
     </ScrollView>
   );
 }

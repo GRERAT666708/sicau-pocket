@@ -72,12 +72,44 @@ export function filterScheduleForExams<
 }
 
 /**
- * 精简教室名用于窄列课表展示：
- * 仅去掉末尾紧跟数字/字母/房号的孤字「室」（如 `4-B608室` → `4-B608`、`操场14室` → `操场14`），
- * 保留「活动室」「自习室」「办公室」等词义完整的名称。
+ * 精简教室名用于窄列课表与考试卡片展示：
+ * 1) 去掉冗长的校区前缀（如 `成都校区:4-B406室` → `4-B406`），避免挤截断座位号；
+ * 2) 仅去掉末尾紧跟数字/字母/房号的孤字「室」，保留「活动室」「自习室」「办公室」等词义完整的名称。
  */
 export function formatRoomLabel(raw: string | undefined | null): string {
-  const s = (raw ?? '').trim();
+  let s = (raw ?? '').trim();
   if (!s) return '';
+  s = s.replace(/^(?:雅安|成都|都江堰)校区\s*[:：\-·]?\s*/, '');
   return s.replace(/([A-Za-z0-9\-])室$/g, '$1');
+}
+
+/**
+ * 合并同一天、节次重叠的「非本周」课程块，避免两段文字叠画在一起。
+ * 保留跨度更大的一条作为主展示，其余计入 extraCount（UI 上显示 +N）。
+ */
+export function dedupeOffWeekSlots<T extends { slot: SlotSpanLike }>(
+  items: T[],
+): { item: T; extraCount: number }[] {
+  const sorted = [...items].sort((a, b) => {
+    if (a.slot.day !== b.slot.day) return a.slot.day - b.slot.day;
+    const spanA = a.slot.end - a.slot.start;
+    const spanB = b.slot.end - b.slot.start;
+    if (spanB !== spanA) return spanB - spanA;
+    return a.slot.start - b.slot.start;
+  });
+
+  const groups: { item: T; extraCount: number }[] = [];
+  for (const entry of sorted) {
+    const match = groups.find(
+      (g) =>
+        g.item.slot.day === entry.slot.day &&
+        rangesOverlap(g.item.slot.start, g.item.slot.end, entry.slot.start, entry.slot.end),
+    );
+    if (match) {
+      match.extraCount += 1;
+    } else {
+      groups.push({ item: entry, extraCount: 0 });
+    }
+  }
+  return groups;
 }

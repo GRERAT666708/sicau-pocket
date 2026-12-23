@@ -96,6 +96,7 @@ export default function ExamsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
       <View
         style={{
           flexDirection: 'row',
@@ -253,6 +254,7 @@ export default function ExamsScreen() {
           </>
         ) : null}
       </ScrollView>
+      </View>
     </View>
   );
 }

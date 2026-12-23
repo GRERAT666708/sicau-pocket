@@ -18,6 +18,13 @@ import { actions, uid } from './store';
 
 export type TimerPhase = 'idle' | 'running' | 'paused';
 
+export type CompletedFocusInfo = {
+  tag: string;
+  minutes: number;
+  isBreak: boolean;
+  at: number;
+};
+
 type TimerState = {
   phase: TimerPhase;
   durationMin: number;
@@ -26,6 +33,10 @@ type TimerState = {
   startedAt: number;
   /** 之前累计的秒数 */
   accumulated: number;
+  /** 是否处于短休息模式（不计入学习专注记录） */
+  isBreak: boolean;
+  /** 刚完成的一轮专注/休息，供页面展示结算与一键休息卡片 */
+  lastCompleted: CompletedFocusInfo | null;
 };
 
 let timer: TimerState = {
@@ -34,6 +45,8 @@ let timer: TimerState = {
   tag: '学习',
   startedAt: 0,
   accumulated: 0,
+  isBreak: false,
+  lastCompleted: null,
 };
 
 const listeners = new Set<() => void>();
@@ -85,29 +98,44 @@ function stopTick() {
   }
 }
 
-function reset() {
+function reset(keepCompleted?: CompletedFocusInfo | null) {
   stopTick();
-  timer = { ...timer, phase: 'idle', startedAt: 0, accumulated: 0 };
+  timer = {
+    ...timer,
+    phase: 'idle',
+    startedAt: 0,
+    accumulated: 0,
+    isBreak: false,
+    lastCompleted: keepCompleted === undefined ? timer.lastCompleted : keepCompleted,
+  };
   bump();
 }
 
 function complete() {
   const total = timer.durationMin * 60;
   const now = Date.now();
-  actions.addSession({
-    id: uid('focus'),
+  const completedInfo: CompletedFocusInfo = {
     tag: timer.tag,
-    startedAt: now - total * 1000,
-    endedAt: now,
-    plannedMinutes: timer.durationMin,
     minutes: timer.durationMin,
-    completed: true,
-  });
+    isBreak: timer.isBreak,
+    at: now,
+  };
+  if (!timer.isBreak) {
+    actions.addSession({
+      id: uid('focus'),
+      tag: timer.tag,
+      startedAt: now - total * 1000,
+      endedAt: now,
+      plannedMinutes: timer.durationMin,
+      minutes: timer.durationMin,
+      completed: true,
+    });
+  }
   if (Platform.OS !== 'web') {
     const h = haptics();
     if (h) void h.notificationAsync(h.NotificationFeedbackType.Success).catch(() => {});
   }
-  reset();
+  reset(completedInfo);
 }
 
 export const timerActions = {
@@ -118,6 +146,8 @@ export const timerActions = {
       tag,
       startedAt: Date.now(),
       accumulated: 0,
+      isBreak: false,
+      lastCompleted: null,
     };
     ensureTick();
     bump();
@@ -125,6 +155,28 @@ export const timerActions = {
       const h = haptics();
       if (h) void h.impactAsync(h.ImpactFeedbackStyle.Light).catch(() => {});
     }
+  },
+  startBreak(minutes = 5) {
+    timer = {
+      phase: 'running',
+      durationMin: minutes,
+      tag: '短休息',
+      startedAt: Date.now(),
+      accumulated: 0,
+      isBreak: true,
+      lastCompleted: null,
+    };
+    ensureTick();
+    bump();
+    if (Platform.OS !== 'web') {
+      const h = haptics();
+      if (h) void h.impactAsync(h.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+  },
+  dismissCompleted() {
+    if (!timer.lastCompleted) return;
+    timer = { ...timer, lastCompleted: null };
+    bump();
   },
   pause() {
     if (timer.phase !== 'running') return;
@@ -140,19 +192,21 @@ export const timerActions = {
   },
   cancel() {
     if (timer.phase === 'idle') return;
-    const minutes = Math.round(elapsedOf(timer) / 60);
-    if (minutes >= 1) {
-      actions.addSession({
-        id: uid('focus'),
-        tag: timer.tag,
-        startedAt: Date.now() - elapsedOf(timer) * 1000,
-        endedAt: Date.now(),
-        plannedMinutes: timer.durationMin,
-        minutes,
-        completed: false,
-      });
+    if (!timer.isBreak) {
+      const minutes = Math.round(elapsedOf(timer) / 60);
+      if (minutes >= 1) {
+        actions.addSession({
+          id: uid('focus'),
+          tag: timer.tag,
+          startedAt: Date.now() - elapsedOf(timer) * 1000,
+          endedAt: Date.now(),
+          plannedMinutes: timer.durationMin,
+          minutes,
+          completed: false,
+        });
+      }
     }
-    reset();
+    reset(null);
   },
   setDuration(minutes: number) {
     if (timer.phase !== 'idle') return;

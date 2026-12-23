@@ -332,7 +332,7 @@ export default function AuthLoginScreen() {
   const cooldownLeft = Math.max(0, Math.ceil((cooldownUntil - nowTs) / 1000));
 
   return (
-    <AppBackground watermark={false}>
+    <AppBackground watermark={false} maxWidth={680}>
       <StatusBar style={t.scheme === 'dark' ? 'light' : 'dark'} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View

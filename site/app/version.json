@@ -1,17 +1,18 @@
 {
-  "version": "0.11.2",
-  "versionCode": 60,
-  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.11.2.apk",
+  "version": "0.12.0",
+  "versionCode": 61,
+  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.12.0.apk",
   "fallbackUrl": "https://sicau-pocket.com/download.html",
-  "size": 37860003,
-  "sha256": "31e15339327f40e0cdd849a566c42dd4bce6a3c3047f04d68ca8afad96e586af",
-  "md5": "6e31fdaf6d696284c192011f04b1ea07",
+  "size": 37896823,
+  "sha256": "42fe58cd7e8998e17b945dc33c8455c5219ca6211e4dfa847d5ce32ee9df1244",
+  "md5": "a36c234fa9353cb4d01e8ec6cde41d46",
   "releasedAt": "2026-12-23",
-  "minimumVersionCode": 59,
+  "minimumVersionCode": 60,
   "notes": [
-    "底部导航栏升级为可自由拖动的液态玻璃滑块（橡皮筋回弹、弹性缩放、跨格震动吸附）",
-    "正在上课的课程方块升级为流动极光彩虹描边 + 外发光 + 平滑呼吸缩放与「上课中」微光点",
-    "全面重构「成绩与排名」页面：清洗脏数据并隐藏姓名学号，双 KPI 排名卡、分数段分布条、学期趋势折线图、搜索排序、课程详情弹层与 GPA 模拟器",
-    "修复 iOS 深色状态栏黑字与非可点击标题箭头；「我的」右上角新增独立「版本更新记录」时间线页"
+    "新增 iPad 通用适配（Universal App）：支持四向旋转、Split View / Slide Over 与台前调度自由缩放，iPhone 继续保持竖屏锁定；新增 iPad 大号桌面小组件（.systemLarge）",
+    "课表宽屏精修：横屏单行顶栏一屏看全 1–8 节，细全边框 + 内嵌竖色条；修复旋转/分屏跳周、合并重叠「非本周」叠字",
+    "底部导航栏升级原生 GlassContainer 液态玻璃滑块（宽屏居中 440pt）",
+    "「今天」升级：近期 3 场考试（剥离校区前缀完整显示座位号）、学期进度条与明日预告卡片",
+    "「专注」升级：今日目标进度与档位、近 7 天柱状图、课程快捷标签、本地「专注待办」、5 分钟短休息与极简全屏护眼桌面时钟"
   ]
 }

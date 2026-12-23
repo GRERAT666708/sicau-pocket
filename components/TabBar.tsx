@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { GlassContainer, GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DUR, SPRING, useReducedMotion } from '@/components/motion';
+import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/hooks/useTheme';
 
 const DEFAULT_PILL_W = 78;
@@ -127,6 +128,7 @@ function TabItemContent({
  */
 export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
   const t = useTheme();
+  const layout = useLayout();
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
 
@@ -135,15 +137,21 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
 
   const count = Math.max(state.routes.length, 1);
   const segW = innerWidth > 0 ? innerWidth / count : 0;
-  const pillW = segW > 0 ? Math.min(86, Math.max(70, Math.floor(segW * 0.94))) : DEFAULT_PILL_W;
+  const maxPillW = layout.isFloatingBarCompact ? 96 : 86;
+  const pillW = segW > 0 ? Math.min(maxPillW, Math.max(70, Math.floor(segW * 0.94))) : DEFAULT_PILL_W;
   const isDark = t.scheme === 'dark';
   const glassBar = Platform.OS === 'ios' && isLiquidGlassAvailable();
+  // 外层高度：paddingVertical(8*2) + TabItemContent(42) + item paddingVertical(4*2) = 66pt → 胶囊圆角 33pt
+  // 滑块高度：66 - top(5) - bottom(5) = 56pt → 胶囊圆角 28pt（精确匹配原生 UIGlassEffect 折射边缘）
+  const dockRadius = 33;
+  const sliderRadius = 28;
 
   const indicatorX = useSharedValue(0);
   const pillScale = useSharedValue(1);
   const pillStretch = useSharedValue(0);
   const dragGlow = useSharedValue(0);
   const didMeasure = useRef(false);
+  const lastSegWRef = useRef(0);
 
   // 最新值存入 ref，确保 PanResponder 闭包不读到陈旧状态
   const layoutRef = useRef({ segW: 0, pillW: DEFAULT_PILL_W, count, activeIndex: state.index, reduced });
@@ -157,7 +165,9 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
   useEffect(() => {
     if (segW <= 0 || draggingIndex !== null) return;
     const target = state.index * segW + (segW - pillW) / 2;
-    if (!didMeasure.current || reduced) {
+    const resized = lastSegWRef.current > 0 && Math.abs(lastSegWRef.current - segW) > 1;
+    lastSegWRef.current = segW;
+    if (!didMeasure.current || reduced || resized) {
       didMeasure.current = true;
       indicatorX.value = target;
       return;
@@ -317,12 +327,12 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
           bottom: 5,
           left: 8,
           width: pillW,
-          borderRadius: 999,
+          borderRadius: sliderRadius,
           shadowColor: isDark ? '#000000' : '#0B3A26',
-          shadowOpacity: isDark ? 0.36 : 0.14,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 6,
+          shadowOpacity: glassBar ? (isDark ? 0.24 : 0.08) : isDark ? 0.36 : 0.14,
+          shadowRadius: glassBar ? 10 : 12,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: glassBar ? 0 : 6,
         },
         indicatorStyle,
       ]}
@@ -330,35 +340,19 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
       {glassBar ? (
         <GlassView
           glassEffectStyle="clear"
-          tintColor={isDark ? 'rgba(110, 209, 174, 0.24)' : 'rgba(38, 122, 96, 0.13)'}
+          tintColor={isDark ? 'rgba(110, 209, 174, 0.16)' : 'rgba(38, 122, 96, 0.08)'}
           colorScheme={t.scheme}
           isInteractive
           style={{
             flex: 1,
-            borderRadius: 999,
-            overflow: 'hidden',
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: isDark ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.94)',
+            borderRadius: sliderRadius,
           }}
-        >
-          <Animated.View style={[StyleSheet.absoluteFill, highlightStyle]}>
-            <LinearGradient
-              colors={
-                isDark
-                  ? ['rgba(255,255,255,0.2)', 'rgba(255,255,255,0.02)', 'rgba(110,209,174,0.08)']
-                  : ['rgba(255,255,255,0.78)', 'rgba(255,255,255,0.12)', 'rgba(38,122,96,0.06)']
-              }
-              start={{ x: 0.2, y: 0 }}
-              end={{ x: 0.8, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-          </Animated.View>
-        </GlassView>
+        />
       ) : (
         <View
           style={{
             flex: 1,
-            borderRadius: 999,
+            borderRadius: sliderRadius,
             overflow: 'hidden',
             backgroundColor: isDark ? 'rgba(110, 209, 174, 0.22)' : 'rgba(226, 240, 235, 0.88)',
             borderWidth: 1,
@@ -415,44 +409,52 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
     </View>
   );
 
-  const shellStyle = {
+  const outerWrapStyle = {
     position: 'absolute' as const,
-    left: 14,
-    right: 14,
+    left: 0,
+    right: 0,
     bottom: Math.max(insets.bottom, 10),
-    borderRadius: 31,
+    paddingHorizontal: layout.isFloatingBarCompact ? 20 : 14,
+    alignItems: 'center' as const,
+  };
+
+  const shellStyle = {
+    width: '100%' as const,
+    maxWidth: layout.tabBarMaxWidth,
+    borderRadius: dockRadius,
     shadowColor: '#07200F',
-    shadowOpacity: isDark ? 0.48 : 0.16,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: glassBar ? (isDark ? 0.34 : 0.11) : isDark ? 0.48 : 0.16,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 8 },
     elevation: 12,
   };
 
   return (
+    <View pointerEvents="box-none" style={outerWrapStyle}>
     <View pointerEvents="box-none" style={shellStyle}>
-      {/* 外层玻璃背景（独立圆角裁剪，保证拖拽放大时滑块可轻微溢出产生液态水滴感） */}
+      {/* iOS 26 原生 UIGlassContainerEffect：外层 regular 底座与 clear 液态滑块同一光学合成域，不加 overflow/border 遮挡折射边缘 */}
       {glassBar ? (
-        <GlassView
-          glassEffectStyle="regular"
-          colorScheme={t.scheme}
-          isInteractive
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              borderRadius: 31,
-              overflow: 'hidden',
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.85)',
-            },
-          ]}
-        />
+        <GlassContainer spacing={8} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <GlassView
+            glassEffectStyle="regular"
+            colorScheme={t.scheme}
+            isInteractive
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                borderRadius: dockRadius,
+              },
+            ]}
+          />
+          {sliderInner}
+        </GlassContainer>
       ) : (
         <View
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
             {
-              borderRadius: 31,
+              borderRadius: dockRadius,
               overflow: 'hidden',
               borderWidth: StyleSheet.hairlineWidth,
               borderColor: t.glassBorder,
@@ -469,7 +471,7 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
         </View>
       )}
 
-      {/* 交互内容与可溢出滑块层 */}
+      {/* 交互内容与非 iOS 26 降级滑块层 */}
       <View
         style={{
           flexDirection: 'row',
@@ -477,9 +479,10 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
           paddingHorizontal: 8,
         }}
       >
-        {sliderInner}
+        {!glassBar ? sliderInner : null}
         {itemsLayer}
       </View>
+    </View>
     </View>
   );
 }

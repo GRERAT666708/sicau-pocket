@@ -57,7 +57,7 @@ export default function AboutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   return (
-    <AppBackground watermark={false}>
+    <AppBackground watermark={false} maxWidth={760}>
       <View
         style={{
           paddingTop: insets.top + 8,

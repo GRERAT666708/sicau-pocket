@@ -60,6 +60,7 @@ export default function SemestersScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
       <View
         style={{
           paddingTop: insets.top + 6,
@@ -222,6 +223,7 @@ export default function SemestersScreen() {
           学期备份只存在这台手机上，不会上传。卸载 App 会一起清掉，重要课表建议截图留档。
         </Text>
       </ScrollView>
+      </View>
     </View>
   );
 }

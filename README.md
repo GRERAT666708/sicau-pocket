@@ -6,8 +6,8 @@
 
 为四川农业大学（SICAU）同学打造的轻量校园助手，使用 **Expo + React Native + TypeScript** 构建，**iOS / Android / Web 三端同源**。
 
-![Version](https://img.shields.io/badge/version-v0.11.0-2E8B6E?style=flat-square)
-![Platform](https://img.shields.io/badge/platform-iOS%20%7C%20Android%20%7C%20Web-2E8B6E?style=flat-square)
+![Version](https://img.shields.io/badge/version-v0.12.0-2E8B6E?style=flat-square)
+![Platform](https://img.shields.io/badge/platform-iOS%20%7C%20iPadOS%20%7C%20Android%20%7C%20Web-2E8B6E?style=flat-square)
 ![Expo](https://img.shields.io/badge/Expo-SDK%2058-226D56?style=flat-square)
 ![Zero Server](https://img.shields.io/badge/server-zero%20backend-2E8B6E?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-647972?style=flat-square)
@@ -24,7 +24,7 @@
 
 | 维度 | 泥龙课表 · SICAU Pocket | 常见校园课表工具 |
 | --- | --- | --- |
-| **跨端覆盖** | **iOS + Android + Web 同源构建**，同时提供原生 WidgetKit 与 Android `AppWidgetProvider` 桌面小组件 | 多为单一平台，或缺少原生桌面小组件 |
+| **跨端覆盖** | **iOS + iPadOS + Android + Web 同源构建**，原生适配 iPad 分屏/四向旋转与双栏布局，并提供 iOS 小/中/大号 WidgetKit 与 Android `AppWidgetProvider` 桌面小组件 | 多为单一平台，或缺少 iPad 与原生桌面小组件 |
 | **隐私与安全** | **零自有服务器 / 无中转 / 无统计埋点**；统一认证直连学校 `webvpn.sicau.edu.cn` / `auth.sicau.edu.cn`，会话 Cookie 加密存入 Keychain / Keystore，**默认不保存密码** | 常依赖开发者服务器代转请求或要求注册云端账号 |
 | **导入容错率** | **三模统一认证（账号密码 / 短信 / 微信扫码）+ 内置浏览器导入 + 免登录离线截图 OCR** 三路兜底，接口微调也能照常导出课表 | 多为单一登录通道，教务改版或验证码异常即无法使用 |
 | **考试全链路融合** | 自动扩展 **第 19/20+ 考试周**、课表网格红卡直显、桌面小组件红标与**小时级倒计时**、**1 天 / 1 小时双重本地提醒**、`.ics` 日历导出自带 `VALARM` | 多为孤立列表，不联动课表、小组件与系统日历 |
@@ -60,9 +60,9 @@
 
 | 模块 | 说明 |
 | --- | --- |
-| 今天 | 清爽雾面光晕头：当前/下一节课程与实时进度条、30 天内近期考试倒计时（临近显示小时级紧迫文案）、快捷入口、今日日程、专注统计 |
-| 课表 | 10 节次网格（08:10 起，按官方作息）、一屏一周、原生 `pagingEnabled` 跟手水平翻周、粘性星期表头、实时时间红线、自动扩展第 19/20+ 考试周、考试红卡直显、长按快捷菜单（编辑 / 删除） |
-| 专注 | 番茄钟（15/25/45/60 分钟）、平滑进度弧动画、标签、今日记录、17 周热力图、连续天数 |
+| 今天 | 清爽雾面光晕头：当前/下一节课程与实时进度条、近期 3 场考试倒计时（完整教室与座位号）、学期进度、明日预告、快捷入口、今日日程与专注统计 |
+| 课表 | 10 节次网格（08:10 起，按官方作息）、一屏一周、原生 `pagingEnabled` 跟手水平翻周、流动极光正在上课高亮、非本周叠字合并、自动扩展第 19/20+ 考试周、考试红卡与详情弹层（单场 `.ics`）；iPad 横屏单行顶栏一屏看全 1–8 节并支持旋转保周次 |
+| 专注 | 番茄钟（15/25/45/60 分钟 + 5 分钟短休息）、今日目标进度、近 7 天柱状图、今日课程快捷标签、本地专注待办清单、17 周可点热力图与极简全屏护眼桌面时钟 |
 | 我的 | 雾面玻璃个人卡、校区切换、校园服务入口、外观与数据设置、本地脱敏诊断日志 |
 | 课表导入 | 统一认证（密码 / 短信 / 微信扫码）一键同步课表；保留内置浏览器导入与免登录课表截图离线 OCR 双兜底 |
 | 考试安排 | 双源确认正考与缓补考，支持学期/类型筛选，保留未确定学期的记录；同步展示在课表网格、桌面小组件、本地提醒（1 天 + 1 小时）与 `.ics` 日历导出 |
@@ -76,8 +76,8 @@
 
 ## 快速下载
 
-- **Android（arm64，Android 8.0+）**：前往 [GitHub Releases](https://github.com/GRERAT666708/sicau-pocket/releases/latest) 或 [官网下载页](https://sicau-pocket.com/download.html) 下载最新 APK（当前 `v0.11.0` / `versionCode 58`）。
-- **iOS**：当前通过 **TestFlight** 分发（build `14`），正式版正在推进上架审核。
+- **Android（arm64，Android 8.0+）**：前往 [GitHub Releases](https://github.com/GRERAT666708/sicau-pocket/releases/latest) 或 [官网下载页](https://sicau-pocket.com/download.html) 下载最新 APK（当前 `v0.12.0` / `versionCode 61`）。
+- **iOS / iPadOS**：当前通过 **TestFlight** 通用包分发（`0.12.0` build `17`，同时适配 iPhone 与 iPad），正式版正在推进上架审核。
 
 ---
 

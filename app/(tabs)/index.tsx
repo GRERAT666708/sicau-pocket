@@ -10,12 +10,14 @@ import { Badge, Card, SectionTitle } from '@/components/UIKit';
 import { GuideCard } from '@/components/GuideCard';
 import { AnimatedProgressBar, Reveal } from '@/components/motion';
 import { courseColors, radius, spacing } from '@/constants/theme';
-import { formatCN, greeting, dayIndex, nowMinutes, weekdayCN, fmtHM } from '@/lib/date';
+import { addDays, formatCN, formatMD, greeting, dayIndex, nowMinutes, weekdayCN, fmtHM } from '@/lib/date';
 import { periodEnd, periodStart, periodRangeText } from '@/lib/periods';
 import { currentWeek, todayCourses, useAppState } from '@/lib/store';
 import { effectiveCampus } from '@/lib/campusState';
 import { statusNow } from '@/lib/schedule';
+import { clampTotalWeeks, formatRoomLabel } from '@/lib/scheduleVisual';
 import { focusSummary, todaySessions } from '@/lib/stats';
+import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/hooks/useTheme';
 import { loadEcard, type EcardBinding } from '@/lib/ecard';
 import { formatExamUrgency, getUpcomingExams, useExams } from '@/lib/exams';
@@ -29,8 +31,10 @@ const QUICK = [
 
 export default function TodayScreen() {
   const t = useTheme();
+  const layout = useLayout();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const isWide = layout.isWide;
   const { settings, courses, sessions, user } = useAppState();
   const { items: examItems } = useExams();
   const [now, setNow] = useState(() => new Date());
@@ -64,17 +68,29 @@ export default function TodayScreen() {
   }, []);
 
   const week = currentWeek(settings, now);
+  const safeTotalWeeks = clampTotalWeeks(settings.totalWeeks);
+  const weekProgress = Math.min(1, Math.max(0, week / Math.max(1, safeTotalWeeks)));
   const today = dayIndex(now);
   const entries = useMemo(() => todayCourses(courses, today, week), [courses, today, week]);
   const totalPeriods = entries.reduce((sum, e) => sum + (e.slot.end - e.slot.start + 1), 0);
+
+  const tomorrowDate = useMemo(() => addDays(now, 1), [now]);
+  const tomorrowWeek = currentWeek(settings, tomorrowDate);
+  const tomorrowDay = dayIndex(tomorrowDate);
+  const tomorrowEntries = useMemo(
+    () => todayCourses(courses, tomorrowDay, tomorrowWeek),
+    [courses, tomorrowDay, tomorrowWeek],
+  );
+  const tomorrowPeriods = tomorrowEntries.reduce((sum, e) => sum + (e.slot.end - e.slot.start + 1), 0);
+
   const status = statusNow(entries, nowMinutes(now));
   const stats = focusSummary(sessions);
   const todayList = todaySessions(sessions);
   const todayMinutes = stats.todayMinutes;
 
   const campus = effectiveCampus(settings);
-  const nextExams = useMemo(() => getUpcomingExams(examItems, now.getTime(), 30), [examItems, now]);
-  const nextExam = nextExams[0] ?? null;
+  const upcomingExams = useMemo(() => getUpcomingExams(examItems, now.getTime(), 45).slice(0, 3), [examItems, now]);
+  const nextExam = upcomingExams[0] ?? null;
 
   return (
     <AppBackground>
@@ -91,7 +107,13 @@ export default function TodayScreen() {
           transform: [{ translateY: headerShift }],
         }}
       >
-      <View style={{ paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: 68 }}>
+      <View
+        style={{
+          paddingTop: insets.top + 14,
+          paddingHorizontal: isWide ? layout.pagePadding : 18,
+          paddingBottom: 68,
+        }}
+      >
         <LinearGradient
           colors={
             t.scheme === 'dark'
@@ -102,7 +124,14 @@ export default function TodayScreen() {
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
-        <Animated.View style={{ opacity: headerTextFade }}>
+        <Animated.View
+          style={{
+            opacity: headerTextFade,
+            width: '100%',
+            maxWidth: layout.dashboardMaxWidth,
+            alignSelf: 'center',
+          }}
+        >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Image
@@ -148,7 +177,7 @@ export default function TodayScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingTop: Math.max(80, headerH - 42),
-          paddingHorizontal: spacing.lg,
+          paddingHorizontal: isWide ? layout.pagePadding : spacing.lg,
           paddingBottom: 130,
         }}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
@@ -157,6 +186,7 @@ export default function TodayScreen() {
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
       >
+        <View style={{ width: '100%', maxWidth: layout.dashboardMaxWidth, alignSelf: 'center' }}>
         <Reveal index={0}>
         <GuideCard
           id="today"
@@ -169,6 +199,8 @@ export default function TodayScreen() {
           ]}
         />
         </Reveal>
+        <View style={isWide ? { flexDirection: 'row', alignItems: 'flex-start', gap: 22 } : undefined}>
+        <View style={isWide ? { flex: 0.92 } : undefined}>
         <Reveal index={1}>
         <Card style={{ padding: 18 }}>
           {status.kind === 'class' ? (
@@ -188,7 +220,7 @@ export default function TodayScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Ionicons name="location-outline" size={13} color={t.textSecondary} />
                   <Text style={{ fontSize: 12.5, color: t.textSecondary }}>
-                    {status.entry.slot.room ?? status.entry.course.room ?? '地点待定'}
+                    {formatRoomLabel(status.entry.slot.room ?? status.entry.course.room) || '地点待定'}
                   </Text>
                 </View>
               </View>
@@ -212,7 +244,7 @@ export default function TodayScreen() {
               <Text style={{ fontSize: 20, fontWeight: '700', color: t.text, marginTop: 12 }}>{status.next.course.name}</Text>
               <Text style={{ fontSize: 12.5, color: t.textSecondary, marginTop: 6 }}>
                 {periodRangeText(status.next.slot.start, status.next.slot.end)} ·{' '}
-                {status.next.slot.room ?? status.next.course.room ?? '地点待定'}
+                {formatRoomLabel(status.next.slot.room ?? status.next.course.room) || '地点待定'}
               </Text>
               <Pressable
                 onPress={() => router.push('/focus')}
@@ -298,52 +330,111 @@ export default function TodayScreen() {
 
         </Reveal>
 
-        {/* 近期考试倒计时卡片 */}
-        {nextExam ? (
+        {/* 近期考试倒计时卡片（最多展示 3 场，复用解析后的洁净日期与时间） */}
+        {upcomingExams.length > 0 ? (
           <Reveal index={3}>
-            <View style={{ marginTop: spacing.lg }}>
-              <GlassPressable
+            <Card style={{ marginTop: spacing.lg, paddingVertical: 12, paddingHorizontal: 14, gap: 10 }}>
+              <Pressable
                 onPress={() => router.push('/exams' as never)}
-                radiusValue={radius.md}
-                intensity={18}
-                contentStyle={{ paddingVertical: 14, paddingHorizontal: 14, width: '100%' }}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', gap: 12 }}>
-                  <View
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 12,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: t.dangerSoft,
-                    }}
-                  >
-                    <Ionicons name="document-text-outline" size={18} color={t.danger} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.text }} numberOfLines={1}>
-                      {nextExam.exam.course}
-                    </Text>
-                    <Text style={{ fontSize: 11.5, color: t.textSecondary, marginTop: 2 }} numberOfLines={1}>
-                      {[
-                        nextExam.exam.time,
-                        nextExam.exam.location,
-                        nextExam.exam.seat ? `座${nextExam.exam.seat}` : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </Text>
-                  </View>
-                  <Badge
-                    text={formatExamUrgency(nextExam.window, nextExam.daysLeft, now.getTime())}
-                    tone={nextExam.daysLeft <= 2 ? 'warn' : 'primary'}
-                  />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="document-text-outline" size={14} color={t.danger} />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: t.text }}>近期考试</Text>
                 </View>
-              </GlassPressable>
-            </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                  <Text style={{ fontSize: 11.5, color: t.textTertiary }}>全部</Text>
+                  <Ionicons name="chevron-forward" size={12} color={t.textTertiary} />
+                </View>
+              </Pressable>
+              {upcomingExams.map((item, idx) => {
+                const dateText = formatMD(new Date(item.window.startAt));
+                const timeRange = `${fmtHM(item.window.startMinutes)}–${fmtHM(item.window.endMinutes)}`;
+                const meta = [
+                  `${dateText} ${timeRange}`,
+                  formatRoomLabel(item.exam.location),
+                  item.exam.seat ? `座${item.exam.seat}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                return (
+                  <Pressable
+                    key={item.exam.id}
+                    onPress={() => router.push('/exams' as never)}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      paddingTop: idx === 0 ? 0 : 10,
+                      borderTopWidth: idx === 0 ? 0 : StyleSheet.hairlineWidth,
+                      borderTopColor: t.border,
+                      opacity: pressed ? 0.72 : 1,
+                    })}
+                  >
+                    <View
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 10,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: t.dangerSoft,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: t.danger }}>
+                        {item.exam.isResit ? '补' : '考'}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ fontSize: 13.5, fontWeight: '600', color: t.text }} numberOfLines={1}>
+                        {item.exam.course}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: t.textSecondary, marginTop: 2, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+                        {meta}
+                      </Text>
+                    </View>
+                    <Badge
+                      text={formatExamUrgency(item.window, item.daysLeft, now.getTime())}
+                      tone={item.daysLeft <= 2 ? 'warn' : 'primary'}
+                    />
+                  </Pressable>
+                );
+              })}
+            </Card>
           </Reveal>
         ) : null}
+
+        {/* 学期进度概览卡 */}
+        <Reveal index={3}>
+          <Card style={{ marginTop: spacing.lg, paddingVertical: 14, paddingHorizontal: 14, gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: t.text }}>学期进度</Text>
+              <Text style={{ fontSize: 11.5, color: t.textSecondary, fontVariant: ['tabular-nums'] }}>
+                第 {Math.min(week, safeTotalWeeks)} / {safeTotalWeeks} 周 · {Math.round(weekProgress * 100)}%
+              </Text>
+            </View>
+            <AnimatedProgressBar
+              progress={weekProgress}
+              height={6}
+              trackColor={t.surfaceAlt}
+              fillColor={t.primary}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 11, color: t.textTertiary }}>
+                今日 {totalPeriods} 节 · 明日 {tomorrowPeriods} 节
+              </Text>
+              {nextExam ? (
+                <Text style={{ fontSize: 11, color: nextExam.daysLeft <= 3 ? t.danger : t.textSecondary, fontWeight: '600' }}>
+                  距下场考试 {formatExamUrgency(nextExam.window, nextExam.daysLeft, now.getTime())}
+                </Text>
+              ) : (
+                <Text style={{ fontSize: 11, color: t.textTertiary }}>
+                  剩余 {Math.max(0, safeTotalWeeks - week)} 周
+                </Text>
+              )}
+            </View>
+          </Card>
+        </Reveal>
 
         {/* 宿舍电费：数据来自「校园卡」页里的电费充值，房间记忆后自动带出 */}
         <Reveal index={3}>
@@ -388,9 +479,11 @@ export default function TodayScreen() {
         </View>
 
         </Reveal>
+        </View>
 
+        <View style={isWide ? { flex: 1.08 } : undefined}>
         <Reveal index={4}>
-        <View style={{ marginTop: spacing.xl }}>
+        <View style={{ marginTop: isWide ? 0 : spacing.xl }}>
           <SectionTitle
             title="今日日程"
             action={entries.length ? '去课表看' : undefined}
@@ -428,14 +521,27 @@ export default function TodayScreen() {
                         flex: 1,
                         backgroundColor: isNow ? c.bg : t.surface,
                         borderRadius: radius.md,
-                        padding: 14,
+                        paddingVertical: 14,
+                        paddingLeft: 18,
+                        paddingRight: 14,
                         marginBottom: 10,
-                        borderLeftWidth: 3,
-                        borderLeftColor: c.fg,
                         borderWidth: StyleSheet.hairlineWidth,
-                        borderColor: isNow ? c.fg : t.border,
+                        borderColor: isNow ? `${c.fg}66` : t.border,
+                        overflow: 'hidden',
                       }}
                     >
+                      <View
+                        pointerEvents="none"
+                        style={{
+                          position: 'absolute',
+                          left: 7,
+                          top: 11,
+                          bottom: 11,
+                          width: 3.5,
+                          borderRadius: 2,
+                          backgroundColor: c.fg,
+                        }}
+                      />
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                         <Text style={{ fontSize: 15, fontWeight: '600', color: t.text, flex: 1 }} numberOfLines={1}>
                           {e.course.name}
@@ -448,7 +554,7 @@ export default function TodayScreen() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
                         <Ionicons name="location-outline" size={12} color={t.textTertiary} />
                         <Text style={{ fontSize: 12, color: t.textTertiary }}>
-                          {e.slot.room ?? e.course.room ?? '地点待定'}
+                          {formatRoomLabel(e.slot.room ?? e.course.room) || '地点待定'}
                           {e.course.teacher ? ` · ${e.course.teacher}` : ''}
                         </Text>
                       </View>
@@ -462,8 +568,67 @@ export default function TodayScreen() {
 
         </Reveal>
 
+        {/* 明日预告卡片（晚间或双栏下提前规划明天起床时间与教室） */}
         <Reveal index={5}>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: spacing.md }}>
+          <View style={{ marginTop: spacing.xl }}>
+            <SectionTitle
+              title={`明日预告 · ${weekdayCN(tomorrowDate)}`}
+              action={tomorrowEntries.length ? `共 ${tomorrowEntries.length} 门（${tomorrowPeriods} 节）` : undefined}
+            />
+            {tomorrowEntries.length === 0 ? (
+              <Card>
+                <Text style={{ fontSize: 13, color: t.textSecondary, textAlign: 'center', paddingVertical: 10 }}>
+                  明天没课，可以安心睡个懒觉 🌿
+                </Text>
+              </Card>
+            ) : (
+              <Card style={{ paddingVertical: 6, paddingHorizontal: 14 }}>
+                {tomorrowEntries.map((e, i) => {
+                  const c = courseColors(e.course.colorIndex, t.scheme);
+                  return (
+                    <Pressable
+                      key={`tmr-${e.slot.id}`}
+                      onPress={() => router.push(`/course/${e.course.id}`)}
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 10,
+                        paddingVertical: 10,
+                        borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
+                        borderTopColor: t.border,
+                        opacity: pressed ? 0.7 : 1,
+                      })}
+                    >
+                      <View style={{ width: 3.5, height: 28, borderRadius: 2, backgroundColor: c.fg }} />
+                      <View style={{ width: 46 }}>
+                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>
+                          {fmtHM(periodStart(e.slot.start))}
+                        </Text>
+                        <Text style={{ fontSize: 10, color: t.textTertiary }}>
+                          {e.slot.start}-{e.slot.end}节
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={{ fontSize: 13.5, fontWeight: '600', color: t.text }} numberOfLines={1}>
+                          {e.course.name}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: t.textTertiary, marginTop: 1 }} numberOfLines={1}>
+                          {[formatRoomLabel(e.slot.room ?? e.course.room) || '地点待定', e.course.teacher]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={14} color={t.textTertiary} />
+                    </Pressable>
+                  );
+                })}
+              </Card>
+            )}
+          </View>
+        </Reveal>
+
+        <Reveal index={5}>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: isWide ? spacing.lg : spacing.md }}>
           <Card style={{ flex: 1, paddingVertical: 16 }}>
             <Text style={{ fontSize: 11.5, color: t.textTertiary }}>今日专注</Text>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 }}>
@@ -482,6 +647,9 @@ export default function TodayScreen() {
           </Card>
         </View>
         </Reveal>
+        </View>
+        </View>
+        </View>
       </Animated.ScrollView>
     </AppBackground>
   );

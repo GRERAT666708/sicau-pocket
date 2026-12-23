@@ -27,7 +27,7 @@
 
 <main class="wrap doc">
   <h1>下载 Android 版</h1>
-  <p class="updated">当前版本 <span data-app-version>v0.11.2</span> · arm64 · <span data-app-size>约 36 MB</span> · 适配 Android 8.0 及以上</p>
+  <p class="updated">当前版本 <span data-app-version>v0.12.0</span> · arm64 · <span data-app-size>约 36 MB</span> · 适配 Android 8.0 及以上</p>
 
   <nav class="toc" aria-label="本页导航">
     <a href="#steps">安装步骤</a>
@@ -43,7 +43,7 @@
       <h3 class="dl-card-title">泥龙课表 · 校园助手（App）</h3>
       <p class="dl-card-desc">免费、无广告、无需注册；课表与专注记录只存在你的手机上。</p>
       <div class="dl-specs">
-        <span data-app-version>v0.11.2</span>
+        <span data-app-version>v0.12.0</span>
         <span>arm64 APK</span>
         <span data-app-size>约 36 MB</span>
         <span>Android 8.0+</span>
@@ -69,12 +69,12 @@
     <li>到课表页点顶部提示条的「去导入」，选「打开教务网并导入」，登录后进到课表页点底部「导入这个页面」，示例课表就被替换成你自己的了。</li>
   </ol>
 
-  <h2 id="changelog">本次更新（<span data-app-version>v0.11.2</span>）</h2>
+  <h2 id="changelog">本次更新（<span data-app-version>v0.12.0</span>）</h2>
   <ul class="changelog-list">
-    <li><strong>液态玻璃滑块导航栏</strong>：底部 TabBar 支持自由按住拖动滑块（橡皮筋回弹、弹性缩放、跨格震动吸附），iOS 26 采用原生 GlassView 折射胶囊</li>
-    <li><strong>正在上课极光描边</strong>：升级为 Apple Intelligence 风格流动彩虹极光描边 + 外发光 + 平滑正弦呼吸缩放与「上课中」微光点</li>
-    <li><strong>成绩与排名页全面重构</strong>：清洗教务脏数据并隐藏姓名学号，新增并排双 KPI 排名对比卡、分数段分布条、学期趋势折线图、搜索排序、课程详情弹层与 GPA 模拟器</li>
-    <li><strong>全局视觉修复与更新记录</strong>：修复 iOS 深色模式状态栏黑字与非可点击标题箭头；「我的」右上角新增独立「版本更新记录」时间线页</li>
+    <li><strong>iPad 通用适配与大号小组件</strong>：开启 Universal App（iPad 四向旋转与分屏缩放、iPhone 保持竖屏），课表/今天/专注/成绩自适应双栏，新增 iPad <code>.systemLarge</code> 大号桌面小组件</li>
+    <li><strong>课表精修与旋转保周次</strong>：横屏单行顶栏一屏看全 1–8 节，细全边框 + 内嵌竖色条；修复旋转/分屏跳周、合并重叠「非本周」叠字，并剥离教室校区前缀露出完整考试座位号</li>
+    <li><strong>原生液态玻璃底栏</strong>：iOS 26 升级 <code>GlassContainer</code> 折射合成域与精确胶囊圆角，宽屏居中限宽 440pt，保留自由拖动与触觉吸附</li>
+    <li><strong>今天与专注双端升级</strong>：「今天」新增近期 3 场考试、学期进度与明日预告；「专注」新增今日目标、近 7 天柱状图、课程快捷标签、本地「专注待办」、5 分钟短休息与极简全屏护眼桌面时钟</li>
   </ul>
 
   <div class="note">
@@ -86,6 +86,7 @@
   <table>
     <thead><tr><th>版本</th><th>改动</th></tr></thead>
     <tbody>
+      <tr><td class="ver-col">v0.12.0</td><td>新增 iPad 通用适配（iPad 四向旋转与分屏缩放、iPhone 保持竖屏）与 <code>.systemLarge</code> 大号桌面小组件；课表宽屏精修并修复旋转跳周与非本周叠字；底部升级原生 GlassContainer 液态玻璃滑块（宽屏居中 440pt）；「今天」新增近期 3 场考试（完整座位号）、学期进度与明日预告；「专注」新增今日目标、近 7 天柱状图、课程标签、本地待办清单、5 分钟短休息与全屏护眼桌面时钟（安卓 61 / iOS build 17）。</td></tr>
       <tr><td class="ver-col">v0.11.2</td><td>底部 TabBar 升级为可自由拖动液态玻璃滑块（iOS 26 原生 GlassView 折射胶囊 + 触觉吸附）；正在上课方块升级流动极光彩虹描边与平滑呼吸缩放；成绩与排名页重构（脏数据清洗、双 KPI 排名对比卡、分数段分布、学期趋势折线图、搜索排序、课程详情弹层与 GPA 模拟器）；修复 iOS 深色状态栏黑字；新增「版本更新记录」时间线页（安卓 60 / iOS build 16）。</td></tr>
       <tr><td class="ver-col">v0.11.1</td><td>加固 Android 启动稳定性（SecureStore 按需安全加载 + ProGuard 规则 + 全局崩溃降级页）；修复统一认证图形验证码首输失败问题并新增密码显隐/抖动/自动填充；课表移除粗红线改为正在上课方块呼吸微光放大；深色模式与考试周高对比重构（全站 WCAG AA 校验）；新增考试详情轻卡片（单场 .ics）、非本周显示开关与 Android 小组件深色适配（安卓 59 / iOS build 15）。</td></tr>
       <tr><td class="ver-col">v0.11.0</td><td>统一认证三模直连（密码 / 短信 / 微信扫码）+ 双兜底；考试安排深度融入课表（自动扩展 19/20+ 考试周）、桌面小组件、提醒与 .ics 导出；成绩与排名一键同步并自动补全个人信息；课表原生跟手翻周 + 粘性表头 + 实时红线 + 长按快捷菜单；新增本地脱敏诊断日志（安卓 58 / iOS build 14）。</td></tr>

@@ -127,7 +127,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <AppBackground watermark={false}>
+    <AppBackground watermark={false} maxWidth={760}>
       <View
         style={{
           paddingTop: insets.top + 8,
