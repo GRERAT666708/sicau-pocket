@@ -3,7 +3,7 @@ import { Stack, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar, setStatusBarStyle } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Appearance, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { hydrate, useAppState } from '@/lib/store';
 import { hydrateClassrooms } from '@/lib/classroom';
@@ -100,10 +100,18 @@ class RootErrorBoundary extends React.Component<
 }
 
 function RootContent() {
-  const { hydrated } = useAppState();
+  const { hydrated, settings } = useAppState();
   const t = useTheme();
   const [ready, setReady] = useState(false);
   const [whatsNew, setWhatsNew] = useState<WhatsNewInfo | null>(null);
+
+  useEffect(() => {
+    try {
+      Appearance.setColorScheme?.(settings.theme === 'system' ? 'unspecified' : settings.theme);
+    } catch {
+      // 某些 Web/旧环境不支持运行时切换系统配色
+    }
+  }, [settings.theme]);
 
   useEffect(() => {
     setStatusBarStyle(t.scheme === 'dark' ? 'light' : 'dark', true);
@@ -185,6 +193,7 @@ function RootContent() {
             <Stack.Screen name="calendar" />
             <Stack.Screen name="privacy" options={{ headerShown: false }} />
             <Stack.Screen name="about" />
+            <Stack.Screen name="changelog" />
           </Stack>
           <WhatsNewModal info={whatsNew} onClose={() => setWhatsNew(null)} />
         </>

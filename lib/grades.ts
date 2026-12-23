@@ -208,16 +208,23 @@ function isNavText(s: string): boolean {
   return /退出|注销|返回首页|修改密码|下载|点击|查询|javascript:/i.test(s);
 }
 
+const RANKING_NOISE_RE = /成绩单|创新创业折算|实时数据|在读情况|系别|课程|说明|备注|地址|链接|ref|【|】/i;
+const IDENTITY_LABEL_RE = /^(学号|姓名|班级|年级|专业)$/;
+
 function isRankingLabel(s: string): boolean {
   const text = cleanMetricLabel(s);
-  if (!text || text.length > 24 || isNavText(text)) return false;
-  if (/成绩单|课程|说明|备注|地址|链接|ref/i.test(text)) return false;
-  return /排名|名次|位次|加权|平均|绩点|成绩|人数|学分|学号|姓名|班级|年级|专业/.test(text);
+  if (!text || text.length > 20 || isNavText(text)) return false;
+  if (RANKING_NOISE_RE.test(text)) return false;
+  return /排名|名次|位次|加权|平均|绩点|人数|学分|专业|年级|班级/.test(text);
 }
 
 function isUsefulRankingMetric(m: RankingMetric): boolean {
   if (!m.value || isNavText(m.value)) return false;
+  if (RANKING_NOISE_RE.test(m.label) || RANKING_NOISE_RE.test(m.value)) return false;
   if (/^\(?\d+条\)?$/.test(m.value.replace(/\s/g, ''))) return false;
+  if (/^\(系别\)|^\(专业\)/.test(m.value)) return false;
+  if (IDENTITY_LABEL_RE.test(m.label) && !/^(专业|年级)$/.test(m.label)) return false;
+  if (/排名|名次|位次/.test(m.label) && !/\d/.test(m.value)) return false;
   return true;
 }
 

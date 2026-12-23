@@ -207,6 +207,13 @@ export default function AboutScreen() {
                 ) : null}
               </>
             )}
+            <View style={{ height: 1, backgroundColor: t.border }} />
+            <ListRow
+              icon="time-outline"
+              title="版本更新记录"
+              subtitle={`查看 v${APP_VERSION} 及历史版本变化`}
+              onPress={() => router.push('/changelog' as never)}
+            />
           </Card>
         </View>
 

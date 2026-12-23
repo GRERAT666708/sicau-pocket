@@ -21,7 +21,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -701,7 +700,7 @@ export default function ScheduleScreen() {
           title="看课表前先知道三件事"
           points={[
             '左右跟随手指平滑翻周，点「回到本周」一键弹回当前教学周',
-            '正在上课的课程方块会自动轻柔放大高亮，左侧圆点标示当前时刻',
+            '正在上课的课程方块会以流动极光描边与轻柔缩放高亮，左侧圆点标示当前时刻',
             '第 19/20 周等考试周会自动扩展，纯考试周隐藏「非本周」虚线卡',
           ]}
         />
@@ -962,6 +961,9 @@ export default function ScheduleScreen() {
   );
 }
 
+const AURORA_DARK = ['#38BDF8', '#6366F1', '#C084FC', '#F472B6', '#FB923C', '#2DD4BF', '#38BDF8'] as const;
+const AURORA_LIGHT = ['#0EA5E9', '#6366F1', '#A855F7', '#EC4899', '#F59E0B', '#14B8A6', '#0EA5E9'] as const;
+
 function OngoingCourseBlock({
   top,
   height,
@@ -993,29 +995,43 @@ function OngoingCourseBlock({
   onPress: () => void;
   onLongPress: () => void;
 }) {
-  const pulse = useSharedValue(0);
+  const spin = useSharedValue(0);
+  const breath = useSharedValue(0);
 
   useEffect(() => {
     if (reduced) {
-      pulse.value = 0;
+      spin.value = 0;
+      breath.value = 0;
       return;
     }
-    pulse.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-      ),
+    spin.value = withRepeat(
+      withTiming(1, { duration: 3800, easing: Easing.linear }),
+      -1,
+      false,
+    );
+    breath.value = withRepeat(
+      withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.sin) }),
       -1,
       true,
     );
-  }, [pulse, reduced]);
+  }, [breath, reduced, spin]);
+
+  const diag = Math.ceil(Math.hypot(width, height)) + 8;
+  const auroraColors = isDark ? AURORA_DARK : AURORA_LIGHT;
+  const borderPad = 2.4;
 
   const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1.03 + 0.015 * pulse.value }],
+    transform: [{ scale: reduced ? 1.04 : 1.04 + 0.03 * breath.value }],
+    shadowOpacity: reduced ? (isDark ? 0.5 : 0.24) : isDark ? 0.42 + 0.26 * breath.value : 0.18 + 0.14 * breath.value,
   }));
 
-  const glowBorderStyle = useAnimatedStyle(() => ({
-    opacity: reduced ? 0.9 : 0.55 + 0.45 * pulse.value,
+  const spinStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${spin.value * 360}deg` }],
+  }));
+
+  const dotStyle = useAnimatedStyle(() => ({
+    opacity: reduced ? 1 : 0.55 + 0.45 * breath.value,
+    transform: [{ scale: reduced ? 1 : 0.85 + 0.3 * breath.value }],
   }));
 
   return (
@@ -1028,64 +1044,96 @@ function OngoingCourseBlock({
           height,
           left,
           width,
-          borderRadius: 10,
-          shadowColor: isDark ? '#000000' : fg,
-          shadowOpacity: isDark ? 0.48 : 0.24,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 6,
+          borderRadius: 11,
+          shadowColor: isDark ? '#8B5CF6' : '#6366F1',
+          shadowRadius: isDark ? 12 : 9,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 8,
         },
         animStyle,
       ]}
     >
-      <Pressable
-        onPress={onPress}
-        onLongPress={onLongPress}
-        delayLongPress={280}
-        style={({ pressed }) => ({
+      <View
+        style={{
           flex: 1,
-          backgroundColor: bg,
-          borderRadius: 10,
-          paddingHorizontal: 3.5,
-          paddingVertical: 5,
+          borderRadius: 11,
+          padding: borderPad,
           overflow: 'hidden',
-          opacity: pressed ? 0.88 : 1,
-          borderLeftWidth: 3,
-          borderLeftColor: fg,
-        })}
+          backgroundColor: isDark ? '#312E81' : '#818CF8',
+        }}
       >
-        <Text
-          style={{ fontSize: 10.5, lineHeight: 13.5, fontWeight: '800', color: fg }}
-          numberOfLines={span > 1 ? 3 : 1}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              width: diag,
+              height: diag,
+              left: (width - diag) / 2,
+              top: (height - diag) / 2,
+            },
+            spinStyle,
+          ]}
         >
-          {name}
-        </Text>
-        {roomText ? (
+          <LinearGradient
+            colors={auroraColors}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ width: diag, height: diag }}
+          />
+        </Animated.View>
+
+        <Pressable
+          onPress={onPress}
+          onLongPress={onLongPress}
+          delayLongPress={280}
+          style={({ pressed }) => ({
+            flex: 1,
+            backgroundColor: bg,
+            borderRadius: 8.6,
+            paddingHorizontal: 3.5,
+            paddingVertical: 4.5,
+            overflow: 'hidden',
+            opacity: pressed ? 0.9 : 1,
+          })}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 1.5 }}>
+            <Animated.View
+              style={[
+                {
+                  width: 5,
+                  height: 5,
+                  borderRadius: 2.5,
+                  backgroundColor: isDark ? '#7DD3FC' : '#0284C7',
+                },
+                dotStyle,
+              ]}
+            />
+            <Text style={{ fontSize: 7.5, fontWeight: '800', color: fg, opacity: 0.9 }} numberOfLines={1}>
+              上课中
+            </Text>
+          </View>
           <Text
-            style={{ fontSize: 8.5, lineHeight: 11, color: fg, opacity: 0.88, marginTop: 2 }}
-            numberOfLines={span > 1 ? 2 : 1}
+            style={{ fontSize: 10.5, lineHeight: 13.5, fontWeight: '800', color: fg }}
+            numberOfLines={span > 1 ? 3 : 1}
           >
-            {roomText}
+            {name}
           </Text>
-        ) : null}
-        {teacherText ? (
-          <Text style={{ fontSize: 8.5, lineHeight: 11, color: fg, opacity: 0.8, marginTop: 1 }} numberOfLines={1}>
-            {teacherText}
-          </Text>
-        ) : null}
-      </Pressable>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            borderRadius: 10,
-            borderWidth: 1.5,
-            borderColor: fg,
-          },
-          glowBorderStyle,
-        ]}
-      />
+          {roomText ? (
+            <Text
+              style={{ fontSize: 8.5, lineHeight: 11, color: fg, opacity: 0.88, marginTop: 1.5 }}
+              numberOfLines={span > 1 ? 2 : 1}
+            >
+              {roomText}
+            </Text>
+          ) : null}
+          {teacherText ? (
+            <Text style={{ fontSize: 8.5, lineHeight: 11, color: fg, opacity: 0.8, marginTop: 1 }} numberOfLines={1}>
+              {teacherText}
+            </Text>
+          ) : null}
+        </Pressable>
+      </View>
     </Animated.View>
   );
 }

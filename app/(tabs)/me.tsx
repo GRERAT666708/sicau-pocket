@@ -99,7 +99,30 @@ export default function MeScreen() {
       showsVerticalScrollIndicator={false}
     >
       <Reveal index={0}>
-        <Text style={{ fontSize: 24, fontWeight: '700', color: t.text }}>我的</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ fontSize: 24, fontWeight: '700', color: t.text }}>我的</Text>
+          <PressScale
+            scaleTo={0.94}
+            haptic
+            onPress={() => router.push('/changelog' as Href)}
+            contentStyle={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              paddingHorizontal: 11,
+              paddingVertical: 6,
+              borderRadius: radius.pill,
+              backgroundColor: t.glassTint,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: t.glassBorder,
+            }}
+          >
+            <Ionicons name="time-outline" size={14} color={t.primary} />
+            <Text style={{ fontSize: 12, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>
+              v{APP_VERSION}
+            </Text>
+          </PressScale>
+        </View>
       </Reveal>
 
       {showUpdate ? (

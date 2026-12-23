@@ -134,10 +134,14 @@ export function SectionTitle({
     <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md }, style]}>
       <Text style={{ fontSize: 17, fontWeight: '700', color: t.text, letterSpacing: 0.2 }}>{title}</Text>
       {action ? (
-        <Pressable onPress={onAction} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-          <Text style={{ fontSize: 13, color: t.textSecondary }}>{action}</Text>
-          <Ionicons name="chevron-forward" size={13} color={t.textTertiary} />
-        </Pressable>
+        onAction ? (
+          <Pressable onPress={onAction} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <Text style={{ fontSize: 13, color: t.textSecondary }}>{action}</Text>
+            <Ionicons name="chevron-forward" size={13} color={t.textTertiary} />
+          </Pressable>
+        ) : (
+          <Text style={{ fontSize: 12.5, color: t.textTertiary }}>{action}</Text>
+        )
       ) : null}
     </View>
   );

@@ -27,6 +27,14 @@ import {
   parseGrades,
 } from '../../lib/grades.ts';
 import {
+  computeScoreDistribution,
+  computeTermTrends,
+  normalizeRankingDisplay,
+  scoreTier,
+  simulateGpaWithHypotheticals,
+  sortAndFilterGrades,
+} from '../../lib/gradesVisual.ts';
+import {
   normalizeJiaowuPath,
   resolveJiaowuHref,
   SicauAuthClient,
@@ -355,4 +363,95 @@ test('SicauAuthClient: concurrent fetchCaptcha deduplicates and primes WebVPN on
   assert.equal(primeCount, 1);
   assert.equal(captchaCount, 2);
   assert.equal(c3.uuid, 'uuid-2');
+});
+
+test('grades visual: parseGradeRanking & normalizeRankingDisplay strip dirty noise and hide PII', () => {
+  const dirtyHtml = `
+    <html><body>
+      <table>
+        <tr><td>【创新创业折算成绩】</td><td>【个人成绩单】</td></tr>
+        <tr><td>专业</td><td>动物医学</td><td>年级</td><td>2025</td></tr>
+        <tr><td>学号</td><td>20250000</td><td>姓名</td><td>示例同学</td></tr>
+        <tr><td>初修必修加权成绩</td><td>85.17</td><td>专业排名</td><td>131</td></tr>
+        <tr><td>专业排名</td><td>在读情况</td></tr>
+      </table>
+    </body></html>
+  `;
+  const parsed = parseGradeRanking(dirtyHtml, '初修必修加权排名');
+  assert.ok(!parsed.metrics.some((m) => m.label.includes('学号') || m.label.includes('姓名')));
+  assert.ok(!parsed.metrics.some((m) => m.value.includes('个人成绩单') || m.value.includes('在读情况')));
+
+  // Simulate legacy cached snapshot that still has raw dirty metrics/summary
+  const legacyDirty = {
+    title: '全部成绩加权排名',
+    summary: '加权平均分：86.35；专业排名：124；(系别) 动物医学院 (专业) 动物医学 (年级) 2025',
+    metrics: [
+      { label: '【创新创业折算成绩】', value: '【个人成绩单】' },
+      { label: '学号', value: '20250000' },
+      { label: '姓名', value: '示例同学' },
+      { label: '专业', value: '动物医学' },
+      { label: '年级', value: '2025' },
+      { label: '班级', value: '动医202501' },
+    ],
+  };
+  const norm = normalizeRankingDisplay(legacyDirty);
+  assert.ok(norm);
+  assert.equal(norm.score, '86.35');
+  assert.equal(norm.scoreValue, 86.35);
+  assert.equal(norm.rank, '124');
+  assert.equal(norm.rankValue, 124);
+  assert.equal(norm.major, '动物医学');
+  assert.equal(norm.grade, '2025');
+  assert.equal(JSON.stringify(norm).includes('20250000'), false);
+  assert.equal(JSON.stringify(norm).includes('示例同学'), false);
+
+  const slashRank = normalizeRankingDisplay({
+    title: '初修必修加权排名',
+    summary: '初修必修加权排名：5/120；加权平均成绩为89.52；平均绩点：3.92',
+    metrics: [],
+  });
+  assert.ok(slashRank);
+  assert.equal(slashRank.rank, '5');
+  assert.equal(slashRank.total, '120');
+  assert.equal(slashRank.score, '89.52');
+  assert.equal(slashRank.gpa, '3.92');
+});
+
+test('grades visual: scoreTier, distribution, term trends, sort/filter & GPA simulator', () => {
+  const sample = [
+    { id: '1', course: '高数', score: '95', numeric: 95, credit: 4, gpa: 4.5, term: '2025-2026-1', nature: '必修' },
+    { id: '2', course: '英语', score: '85', numeric: 85, credit: 2, gpa: 3.5, term: '2025-2026-1', nature: '必修' },
+    { id: '3', course: '实验', score: '72', numeric: 72, credit: 1, gpa: 2.2, term: '2025-2026-2', nature: '选修' },
+    { id: '4', course: '体育', score: '优', numeric: null, credit: 1, gpa: 4.5, term: '2025-2026-2', nature: '通识' },
+    { id: '5', course: '物理', score: '58', numeric: 58, credit: 3, gpa: 0, term: '2025-2026-2', nature: '必修' },
+  ];
+
+  assert.equal(scoreTier('95', 95), 'excellent');
+  assert.equal(scoreTier('优', null), 'excellent');
+  assert.equal(scoreTier('85', 85), 'good');
+  assert.equal(scoreTier('72', 72), 'mid');
+  assert.equal(scoreTier('合格', null), 'pass');
+  assert.equal(scoreTier('58', 58), 'fail');
+
+  const dist = computeScoreDistribution(sample);
+  assert.equal(dist.find((b) => b.tier === 'excellent')?.count, 2);
+  assert.equal(dist.find((b) => b.tier === 'fail')?.count, 1);
+
+  const trends = computeTermTrends(sample);
+  assert.equal(trends.length, 2);
+  assert.equal(trends[0].shortLabel, '25-26·1');
+  assert.ok((trends[0].average ?? 0) > (trends[1].average ?? 0));
+
+  const sortedByCredit = sortAndFilterGrades(sample, { term: 'all', query: '', sort: 'creditDesc' });
+  assert.equal(sortedByCredit[0].course, '高数');
+  assert.equal(sortedByCredit[1].course, '物理');
+  const searched = sortAndFilterGrades(sample, { term: 'all', query: '通识', sort: 'default' });
+  assert.equal(searched.length, 1);
+  assert.equal(searched[0].course, '体育');
+
+  const sim = simulateGpaWithHypotheticals(sample, new Set(['5']), [
+    { id: 'x1', name: '模拟课', credit: 2, score: 90, gpa: 4.0 },
+  ]);
+  assert.ok((sim.deltaAverage ?? 0) > 0);
+  assert.ok((sim.deltaGpa ?? 0) > 0);
 });

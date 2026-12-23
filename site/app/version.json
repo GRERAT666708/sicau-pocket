@@ -1,18 +1,17 @@
 {
-  "version": "0.11.1",
-  "versionCode": 59,
-  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.11.1.apk",
+  "version": "0.11.2",
+  "versionCode": 60,
+  "apkUrl": "https://sicau-pocket.com/apk/sicau-pocket-0.11.2.apk",
   "fallbackUrl": "https://sicau-pocket.com/download.html",
-  "size": 37816259,
-  "sha256": "5ab0018081679d204ddffd4a1fe2fef625e701204379db52c1d9cbbf4896da1c",
-  "md5": "637f165bec4e97b604e775ead10e3f83",
+  "size": 37860003,
+  "sha256": "31e15339327f40e0cdd849a566c42dd4bce6a3c3047f04d68ca8afad96e586af",
+  "md5": "6e31fdaf6d696284c192011f04b1ea07",
   "releasedAt": "2026-12-23",
-  "minimumVersionCode": 58,
+  "minimumVersionCode": 59,
   "notes": [
-    "加固 Android 启动稳定性：SecureStore 按需安全加载并补齐 ProGuard 反射规则，新增全局崩溃降级页与脱敏诊断记录",
-    "修复川农统一认证图形验证码首输失败问题（并发去重、单次预热、隔离原生 Cookie），新增密码显隐、输错抖动与自动填充",
-    "课表升级：移除横穿方块的粗红线，改为「正在上课」方块轻柔放大与呼吸微光，修复房号孤字换行",
-    "深色模式与考试周重构：考试卡改为不透明高对比色底并自动隐藏冲突/纯考试周「非本周」卡片，全站通过 WCAG AA 对比度校验",
-    "新增课表考试详情轻卡片（支持单场导出 .ics）、「非本周」虚线课程显示开关与 Android 桌面小组件深色模式适配"
+    "底部导航栏升级为可自由拖动的液态玻璃滑块（橡皮筋回弹、弹性缩放、跨格震动吸附）",
+    "正在上课的课程方块升级为流动极光彩虹描边 + 外发光 + 平滑呼吸缩放与「上课中」微光点",
+    "全面重构「成绩与排名」页面：清洗脏数据并隐藏姓名学号，双 KPI 排名卡、分数段分布条、学期趋势折线图、搜索排序、课程详情弹层与 GPA 模拟器",
+    "修复 iOS 深色状态栏黑字与非可点击标题箭头；「我的」右上角新增独立「版本更新记录」时间线页"
   ]
 }
