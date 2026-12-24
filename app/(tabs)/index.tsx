@@ -2,20 +2,20 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBackground } from '@/components/AppBackground';
 import { GlassPressable } from '@/components/Glass';
 import { Badge, Card, SectionTitle } from '@/components/UIKit';
 import { GuideCard } from '@/components/GuideCard';
 import { AnimatedProgressBar, Reveal } from '@/components/motion';
-import { courseColors, radius, spacing } from '@/constants/theme';
-import { addDays, formatCN, formatMD, greeting, dayIndex, nowMinutes, weekdayCN, fmtHM } from '@/lib/date';
+import { courseColors, coursePalette, radius, spacing } from '@/constants/theme';
+import { addDays, formatCN, formatMD, greeting, dayIndex, isoDate, nowMinutes, weekdayCN, fmtHM } from '@/lib/date';
 import { periodEnd, periodStart, periodRangeText } from '@/lib/periods';
 import { currentWeek, todayCourses, useAppState } from '@/lib/store';
 import { effectiveCampus } from '@/lib/campusState';
 import { statusNow } from '@/lib/schedule';
-import { clampTotalWeeks, formatRoomLabel } from '@/lib/scheduleVisual';
+import { buildCourseColorMap, clampTotalWeeks, formatRoomLabel } from '@/lib/scheduleVisual';
 import { focusSummary, todaySessions } from '@/lib/stats';
 import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/hooks/useTheme';
@@ -62,12 +62,38 @@ export default function TodayScreen() {
     }, []),
   );
 
+  const [isFocused, setIsFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setIsFocused(true);
+      return () => setIsFocused(false);
+    }, []),
+  );
+  const [appActive, setAppActive] = useState(() => AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(id);
+    const sub = AppState.addEventListener('change', (next) => {
+      const active = next === 'active';
+      setAppActive(active);
+      if (active) setNow(new Date());
+    });
+    return () => sub.remove();
   }, []);
 
+  useEffect(() => {
+    if (!isFocused || !appActive) return;
+    setNow(new Date());
+    const id = setInterval(() => {
+      setNow((prev) => {
+        const next = new Date();
+        return isoDate(next) === isoDate(prev) && nowMinutes(next) === nowMinutes(prev) ? prev : next;
+      });
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [appActive, isFocused]);
+
   const week = currentWeek(settings, now);
+  const colorMap = useMemo(() => buildCourseColorMap(courses, coursePalette.length), [courses]);
   const safeTotalWeeks = clampTotalWeeks(settings.totalWeeks);
   const weekProgress = Math.min(1, Math.max(0, week / Math.max(1, safeTotalWeeks)));
   const today = dayIndex(now);
@@ -83,9 +109,9 @@ export default function TodayScreen() {
   );
   const tomorrowPeriods = tomorrowEntries.reduce((sum, e) => sum + (e.slot.end - e.slot.start + 1), 0);
 
-  const status = statusNow(entries, nowMinutes(now));
-  const stats = focusSummary(sessions);
-  const todayList = todaySessions(sessions);
+  const status = useMemo(() => statusNow(entries, nowMinutes(now)), [entries, now]);
+  const stats = useMemo(() => focusSummary(sessions), [sessions]);
+  const todayList = useMemo(() => todaySessions(sessions), [sessions]);
   const todayMinutes = stats.todayMinutes;
 
   const campus = effectiveCampus(settings);
@@ -135,7 +161,7 @@ export default function TodayScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Image
-              source={require('../../assets/images/icon.png')}
+              source={require('../../assets/images/icon-ui.png')}
               style={{ width: 28, height: 28, borderRadius: 8 }}
               resizeMode="cover"
             />
@@ -498,7 +524,7 @@ export default function TodayScreen() {
           ) : (
             <View>
               {entries.map((e, i) => {
-                const c = courseColors(e.course.colorIndex, t.scheme);
+                const c = courseColors(colorMap.get(e.course.id) ?? e.course.colorIndex, t.scheme);
                 const isNow = status.kind === 'class' && status.entry.slot.id === e.slot.id;
                 return (
                   <Pressable
@@ -584,7 +610,7 @@ export default function TodayScreen() {
             ) : (
               <Card style={{ paddingVertical: 6, paddingHorizontal: 14 }}>
                 {tomorrowEntries.map((e, i) => {
-                  const c = courseColors(e.course.colorIndex, t.scheme);
+                  const c = courseColors(colorMap.get(e.course.id) ?? e.course.colorIndex, t.scheme);
                   return (
                     <Pressable
                       key={`tmr-${e.slot.id}`}

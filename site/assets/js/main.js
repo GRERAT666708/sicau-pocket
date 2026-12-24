@@ -28,56 +28,89 @@
   var wxTip = document.getElementById('wx-tip');
   if (wxTip && /MicroMessenger|QQ\//i.test(ua)) wxTip.hidden = false;
 
-  // 安装包换成带版本号的文件名：固定名 latest 容易被浏览器/运营商缓存成旧包
-  fetch('/app/version.json', { cache: 'no-store' })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (v) {
-      if (!v || !v.version) return;
-      var url = '/apk/sicau-pocket-' + v.version + '.apk';
-      var links = document.querySelectorAll('[data-dl], a[href$="/apk/sicau-pocket-latest.apk"]');
-      // 服务器可能只传了 latest（SKIP_APK=1 或还没跑新脚本），先探一下带版本号的文件在不在
-      fetch(url, { method: 'HEAD', cache: 'no-store' })
-        .then(function (r) {
-          if (!r.ok) return;
-          links.forEach(function (el) {
-            el.setAttribute('href', url);
-            // 显式给文件名，个别下载器会拿 URL 尾段糊成 latest
-            el.setAttribute('download', 'sicau-pocket-' + v.version + '.apk');
-          });
-        })
-        .catch(function () { /* 探测失败就保持 latest */ });
-      document.querySelectorAll('[data-app-version]').forEach(function (el) {
-        el.textContent = 'v' + v.version;
-      });
-      var size = document.querySelectorAll('[data-app-size]');
-      if (v.size) {
-        size.forEach(function (el) {
-          el.textContent = '约 ' + Math.round(v.size / 1048576) + ' MB';
+  // 仅在存在下载按钮 / 版本占位 / 校验区时拉取 version.json，避免文档页产生无用 no-store 请求
+  var dlLinks = document.querySelectorAll('[data-dl], a[href$="/apk/sicau-pocket-latest.apk"]');
+  var verNodes = document.querySelectorAll('[data-app-version], [data-app-size]');
+  var hasVerify = Boolean(document.getElementById('verify-sha256') || document.getElementById('verify-version'));
+  if (dlLinks.length || verNodes.length || hasVerify) {
+    fetch('/app/version.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (v) {
+        if (!v || !v.version) return;
+        var url = '/apk/sicau-pocket-' + v.version + '.apk';
+        if (dlLinks.length) {
+          // 服务器可能只传了 latest（SKIP_APK=1 或还没跑新脚本），先探一下带版本号的文件在不在
+          fetch(url, { method: 'HEAD', cache: 'no-store' })
+            .then(function (r) {
+              if (!r.ok) return;
+              dlLinks.forEach(function (el) {
+                el.setAttribute('href', url);
+                el.setAttribute('download', 'sicau-pocket-' + v.version + '.apk');
+              });
+            })
+            .catch(function () { /* 探测失败就保持 latest */ });
+        }
+        document.querySelectorAll('[data-app-version]').forEach(function (el) {
+          el.textContent = 'v' + v.version;
         });
-      }
-      // 自动填充安装包 SHA-256 / MD5 校验值（download.html）
-      var setChecksum = function (id, val) {
-        var el = document.getElementById(id);
-        if (el && val) el.textContent = val;
-      };
-      setChecksum('verify-version', 'v' + v.version + (v.versionCode ? ' (' + v.versionCode + ')' : ''));
-      setChecksum('verify-size', v.size ? v.size.toLocaleString('en-US') + ' 字节（约 ' + Math.round(v.size / 1048576) + ' MB）' : '');
-      setChecksum('verify-sha256', v.sha256);
-      setChecksum('verify-md5', v.md5);
-      setChecksum('verify-date', v.releasedAt);
-    })
-    .catch(function () { /* 拿不到版本号就用 latest 兜底 */ });
+        var size = document.querySelectorAll('[data-app-size]');
+        if (v.size) {
+          size.forEach(function (el) {
+            el.textContent = '约 ' + Math.round(v.size / 1048576) + ' MB';
+          });
+        }
+        // 自动填充安装包 SHA-256 / MD5 校验值（download.html）
+        var setChecksum = function (id, val) {
+          var el = document.getElementById(id);
+          if (el && val) el.textContent = val;
+        };
+        setChecksum('verify-version', 'v' + v.version + (v.versionCode ? ' (' + v.versionCode + ')' : ''));
+        setChecksum('verify-size', v.size ? v.size.toLocaleString('en-US') + ' 字节（约 ' + Math.round(v.size / 1048576) + ' MB）' : '');
+        setChecksum('verify-sha256', v.sha256);
+        setChecksum('verify-md5', v.md5);
+        setChecksum('verify-date', v.releasedAt);
+      })
+      .catch(function () { /* 拿不到版本号就用 latest 兜底 */ });
+  }
 
-  // 通用一键复制按钮（校验值等）
+  // 通用一键复制按钮（校验值等，含降级兜底与防连击锁死）
+  var copyText = function (val) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(val);
+    }
+    return new Promise(function (resolve, reject) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = val;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) resolve();
+        else reject(new Error('copy failed'));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  };
   document.querySelectorAll('[data-copy-target]').forEach(function (btn) {
+    if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+    var timer = null;
     btn.addEventListener('click', function () {
       var target = document.getElementById(btn.getAttribute('data-copy-target'));
       var val = target ? target.textContent.trim() : '';
-      if (!val || val === '加载中…' || !navigator.clipboard) return;
-      var oldLabel = btn.textContent;
-      navigator.clipboard.writeText(val).then(function () {
+      if (!val || val === '加载中…') return;
+      copyText(val).then(function () {
         btn.textContent = '已复制';
-        setTimeout(function () { btn.textContent = oldLabel; }, 1600);
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(function () { btn.textContent = btn.dataset.origLabel || '复制'; timer = null; }, 1600);
+      }).catch(function () {
+        btn.textContent = '请手动复制';
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(function () { btn.textContent = btn.dataset.origLabel || '复制'; timer = null; }, 2000);
       });
     });
   });
@@ -93,20 +126,6 @@
       }
     });
   });
-
-  // 复制链接（分享用）
-  var copyBtn = document.getElementById('copy-link');
-  if (copyBtn) {
-    copyBtn.addEventListener('click', function () {
-      var text = location.origin + location.pathname;
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(text).then(function () {
-          copyBtn.textContent = '已复制';
-          setTimeout(function () { copyBtn.textContent = '复制本页链接'; }, 1800);
-        });
-      }
-    });
-  }
 
   // 目录高亮（文档页）
   var toc = document.querySelectorAll('.toc a');
@@ -274,16 +293,19 @@
     };
 
     var closeLb = function () {
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       lb.classList.remove('is-open');
       document.body.classList.remove('lb-lock');
       if (closeTimer) clearTimeout(closeTimer);
-      closeTimer = setTimeout(function () {
+      var hide = function () {
         if (!lb.classList.contains('is-open')) {
           lb.hidden = true;
           lbImg.removeAttribute('src');
         }
         closeTimer = null;
-      }, 200);
+      };
+      if (reducedMotion) hide();
+      else closeTimer = setTimeout(hide, 200);
       if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
     };
 

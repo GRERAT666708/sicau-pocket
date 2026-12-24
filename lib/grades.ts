@@ -83,6 +83,13 @@ function toNumber(input: string): number | null {
   return m ? Number(m[0]) : null;
 }
 
+function parseNumericScore(score: string): number | null {
+  const clean = score.replace(/\s/g, '');
+  if (!clean || /缓考|缺考|作弊|违纪|旷考|免修|第\d+次|取消/.test(clean)) return null;
+  const m = clean.match(/^(-?\d+(?:\.\d+)?)(?:分)?$/);
+  return m ? Number(m[1]) : null;
+}
+
 /** 严格识别成绩表头：排除纯考试表 */
 function isHeaderRow(row: HtmlCell[]): boolean {
   const fields = new Set(row.map((c) => c.text.replace(/\s/g, '')).filter(Boolean));
@@ -97,12 +104,9 @@ function isHeaderRow(row: HtmlCell[]): boolean {
   return !hasExamShape || hasGradeEvidence;
 }
 
-export function isConfirmedGradePage(html: string, _items: GradeItem[]): boolean {
+export function isConfirmedGradePage(html: string, items: GradeItem[]): boolean {
   if (isAuthenticationPage(html)) return false;
-  const tables = extractTables(html);
-  for (const table of tables) {
-    if (parseTable(table).some(isHeaderRow)) return true;
-  }
+  if (items.length > 0) return true;
   const text = stripTags(html);
   const hasContext = /成绩|绩点|学分成绩|成绩查询/.test(text);
   const isEmpty = /暂无(?:相关)?成绩|无成绩记录|没有查询到[^。；]{0,20}成绩|\(?\s*0\s*条\s*\)?|记录数\s*[:：]?\s*0/.test(text);
@@ -173,7 +177,7 @@ export function parseGrades(html: string): ParseGradesResult {
         kind: colKind >= 0 ? (row[colKind]?.text ?? '').trim() || undefined : undefined,
         valid: colValid >= 0 ? (row[colValid]?.text ?? '').trim() || undefined : undefined,
         note: colNote >= 0 ? (row[colNote]?.text ?? '').trim() || undefined : undefined,
-        numeric: toNumber(score),
+        numeric: parseNumericScore(score),
       };
       const id = stableGradeId(raw);
       if (seen.has(id)) continue;
@@ -228,15 +232,32 @@ function isUsefulRankingMetric(m: RankingMetric): boolean {
   return true;
 }
 
-export function parseGradeRanking(html: string, fallbackTitle: string): GradeRanking {
+export function parseGradeRanking(
+  html: string,
+  fallbackTitle: string,
+  expectedStudentId?: string,
+): GradeRanking {
+  const targetId = expectedStudentId?.trim();
   const collected: RankingMetric[] = [];
   for (const table of extractTables(html)) {
     const grid = parseTable(table).map((row) => row.map((c) => c.text.trim()));
-    // 1) 表头 + 数据行
+    // 1) 表头 + 数据行（多学生表格优先按学号精确匹配）
     for (let r = 0; r < grid.length; r += 1) {
       const row = grid[r];
       if (row.filter(isRankingLabel).length < 2) continue;
-      const dataRow = grid.slice(r + 1).find((dr) => dr.some(Boolean) && dr.length >= 2);
+      const idCol = row.findIndex((cell) => /^(?:学号|学生编号)$/.test(cleanMetricLabel(cell)));
+      const candidateRows = grid.slice(r + 1).filter((dr) => dr.some(Boolean) && dr.length >= 2);
+      if (candidateRows.length === 0) continue;
+      let dataRow: string[] | undefined;
+      if (idCol >= 0 && targetId) {
+        dataRow = candidateRows.find((dr) => dr[idCol]?.replace(/\s+/g, '') === targetId);
+        if (!dataRow && candidateRows.length > 1) continue;
+        if (!dataRow && candidateRows[0][idCol] && candidateRows[0][idCol].replace(/\s+/g, '') !== targetId) continue;
+      } else if (idCol >= 0 && candidateRows.length > 1) {
+        continue;
+      } else {
+        dataRow = candidateRows[0];
+      }
       if (!dataRow) continue;
       for (let c = 0; c < row.length; c += 1) {
         if (!isRankingLabel(row[c]) || c >= dataRow.length) continue;

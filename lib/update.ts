@@ -33,7 +33,9 @@ const ENDPOINTS = [
 ];
 
 const KEY_LAST_CHECK = '@sicau-pocket/update/lastCheckAtV2';
+const KEY_LAST_FAIL = '@sicau-pocket/update/lastFailAtV1';
 const KEY_IGNORE = '@sicau-pocket/update/ignoreCode';
+const FAIL_COOLDOWN_MS = 15 * 60 * 1000;
 
 /** 当前安装包的 versionCode；取不到就退回 0（只会导致「提示更新」而不是漏提示） */
 export const APP_VERSION_CODE: number =
@@ -43,7 +45,7 @@ export const APP_VERSION_CODE: number =
 
 async function fetchManifestOnce(url: string): Promise<VersionManifest | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
+  const timer = setTimeout(() => controller.abort(), 4000);
   try {
     const res = await fetch(url, {
       signal: controller.signal,
@@ -77,9 +79,13 @@ export type UpdateResult = {
 
 export async function checkForUpdate(): Promise<UpdateResult> {
   const manifest = await fetchManifest();
-  // 拉失败别记时间，下次启动还会重试；成功才记，12 小时内不再打扰
-  if (!manifest) return { manifest: null, hasUpdate: false, ignored: false };
+  // 拉失败记录冷却时间戳（15 分钟内不重复打扰），成功才记 12 小时缓存
+  if (!manifest) {
+    await AsyncStorage.setItem(KEY_LAST_FAIL, String(Date.now()));
+    return { manifest: null, hasUpdate: false, ignored: false };
+  }
   await AsyncStorage.setItem(KEY_LAST_CHECK, String(Date.now()));
+  await AsyncStorage.removeItem(KEY_LAST_FAIL).catch(() => {});
 
   const ignore = Number((await AsyncStorage.getItem(KEY_IGNORE)) ?? 0);
   const hasUpdate = manifest.versionCode > APP_VERSION_CODE;
@@ -90,11 +96,16 @@ export async function ignoreVersion(versionCode: number): Promise<void> {
   await AsyncStorage.setItem(KEY_IGNORE, String(versionCode));
 }
 
-/** 12 小时内不重复自动检查 */
+/** 12 小时内成功过，或 15 分钟内刚失败过，就不重复自动检查 */
 async function recentlyChecked(): Promise<boolean> {
-  const raw = await AsyncStorage.getItem(KEY_LAST_CHECK);
-  const last = Number(raw ?? 0);
-  return Date.now() - last < 12 * 60 * 60 * 1000;
+  const [rawOk, rawFail] = await Promise.all([
+    AsyncStorage.getItem(KEY_LAST_CHECK),
+    AsyncStorage.getItem(KEY_LAST_FAIL),
+  ]);
+  const lastOk = Number(rawOk ?? 0);
+  const lastFail = Number(rawFail ?? 0);
+  const now = Date.now();
+  return now - lastOk < 12 * 60 * 60 * 1000 || now - lastFail < FAIL_COOLDOWN_MS;
 }
 
 export function useUpdate(auto = true) {

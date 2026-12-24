@@ -95,15 +95,29 @@ const INNER_CARD_KEYS = new Set<keyof ViewStyle>([
   'paddingEnd',
 ]);
 
-function splitCardStyle(style?: StyleProp<ViewStyle>): { outer: ViewStyle; inner: ViewStyle } {
+function splitCardStyle(style?: StyleProp<ViewStyle>): {
+  outer: ViewStyle;
+  inner: ViewStyle;
+  toneColor?: string;
+  borderColor?: string;
+} {
   const flat = (StyleSheet.flatten(style) ?? {}) as ViewStyle;
   const outer: Record<string, unknown> = {};
   const inner: Record<string, unknown> = { padding: spacing.lg };
+  let toneColor: string | undefined;
+  let borderColor: string | undefined;
   for (const [k, v] of Object.entries(flat)) {
-    if (INNER_CARD_KEYS.has(k as keyof ViewStyle)) inner[k] = v;
-    else outer[k] = v;
+    if (k === 'backgroundColor' && typeof v === 'string') {
+      toneColor = v;
+    } else if (k === 'borderColor' && typeof v === 'string') {
+      borderColor = v;
+    } else if (INNER_CARD_KEYS.has(k as keyof ViewStyle)) {
+      inner[k] = v;
+    } else {
+      outer[k] = v;
+    }
   }
-  return { outer: outer as ViewStyle, inner: inner as ViewStyle };
+  return { outer: outer as ViewStyle, inner: inner as ViewStyle, toneColor, borderColor };
 }
 
 export function Card({
@@ -115,16 +129,16 @@ export function Card({
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
 }) {
-  const { outer, inner } = splitCardStyle(style);
+  const { outer, inner, toneColor, borderColor } = splitCardStyle(style);
   if (onPress) {
     return (
-      <GlassPressable onPress={onPress} style={outer} contentStyle={inner}>
+      <GlassPressable onPress={onPress} style={outer} contentStyle={inner} toneColor={toneColor} borderColor={borderColor}>
         {children}
       </GlassPressable>
     );
   }
   return (
-    <GlassSurface style={outer} contentStyle={inner}>
+    <GlassSurface style={outer} contentStyle={inner} toneColor={toneColor} borderColor={borderColor}>
       {children}
     </GlassSurface>
   );
@@ -192,7 +206,14 @@ export function Chip({
 export function Badge({ text, tone = 'soft' }: { text: string; tone?: 'soft' | 'warn' | 'primary' }) {
   const t = useTheme();
   const bg = tone === 'warn' ? t.accentSoft : tone === 'primary' ? t.primary : t.primarySoft;
-  const fg = tone === 'warn' ? t.accent : tone === 'primary' ? t.onPrimary : t.primary;
+  const fg =
+    tone === 'warn'
+      ? t.accent
+      : tone === 'primary'
+        ? t.onPrimary
+        : t.scheme === 'light'
+          ? t.primaryDark
+          : t.primary;
   return (
     <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: bg }}>
       <Text style={{ fontSize: 11, fontWeight: '600', color: fg }}>{text}</Text>
@@ -206,6 +227,7 @@ export function PrimaryButton({
   icon,
   loading,
   disabled,
+  tone = 'primary',
   style,
 }: {
   label: string;
@@ -213,9 +235,18 @@ export function PrimaryButton({
   icon?: keyof typeof Ionicons.glyphMap;
   loading?: boolean;
   disabled?: boolean;
+  tone?: 'primary' | 'danger';
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
+  const isDanger = tone === 'danger';
+  const gradColors: [string, string] = disabled
+    ? [t.surfaceAlt, t.surfaceAlt]
+    : isDanger
+      ? [t.danger, t.scheme === 'dark' ? '#C95A52' : '#962A22']
+      : [t.primary, t.primaryDark];
+  const fgColor = disabled ? t.textTertiary : isDanger ? t.onDanger : t.onPrimary;
+  const shadowBg = disabled ? t.surfaceAlt : isDanger ? gradColors[1] : t.primaryDark;
   return (
     <PressScale
       haptic
@@ -225,42 +256,46 @@ export function PrimaryButton({
       style={[
         {
           borderRadius: radius.pill,
-          shadowColor: t.primaryDark,
-          shadowOpacity: disabled ? 0 : 0.32,
-          shadowRadius: 18,
-          shadowOffset: { width: 0, height: 10 },
-          elevation: disabled ? 0 : 6,
+          // 外层给实色底，确保 iOS CoreAnimation 按胶囊形状渲染阴影而非矩形裁剪框
+          backgroundColor: shadowBg,
+          shadowColor: shadowBg,
+          shadowOpacity: disabled ? 0 : 0.22,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: disabled ? 0 : 3,
         },
         style,
       ]}
       contentStyle={{ borderRadius: radius.pill, overflow: 'hidden' }}
     >
       <LinearGradient
-        colors={disabled ? [t.surfaceAlt, t.surfaceAlt] : [t.primary, t.primaryDark]}
-        start={{ x: 0.1, y: 0 }}
-        end={{ x: 0.9, y: 1 }}
-        style={{ paddingVertical: 15, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}
+        colors={gradColors}
+        start={{ x: 0.08, y: 0 }}
+        end={{ x: 0.92, y: 1 }}
+        style={{
+          paddingVertical: 14,
+          paddingHorizontal: 18,
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexDirection: 'row',
+          gap: 8,
+        }}
       >
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: '52%',
-            backgroundColor: 'rgba(255,255,255,0.22)',
-            borderTopLeftRadius: radius.pill,
-            borderTopRightRadius: radius.pill,
-            opacity: 0.55,
-          }}
-        />
+        {!disabled ? (
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.18)', 'rgba(255,255,255,0)']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 0.72 }}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
         {loading ? (
-          <ActivityIndicator color={t.onPrimary} />
+          <ActivityIndicator color={fgColor} />
         ) : (
           <>
-            {icon ? <Ionicons name={icon} size={18} color={disabled ? t.textTertiary : t.onPrimary} /> : null}
-            <Text style={{ color: disabled ? t.textTertiary : t.onPrimary, fontSize: 15, fontWeight: '700' }}>{label}</Text>
+            {icon ? <Ionicons name={icon} size={18} color={fgColor} /> : null}
+            <Text style={{ color: fgColor, fontSize: 15, fontWeight: '700' }}>{label}</Text>
           </>
         )}
       </LinearGradient>
@@ -289,9 +324,9 @@ export function GhostButton({
       disabled={disabled}
       style={[style, disabled ? { opacity: 0.55 } : null]}
       contentStyle={{
-        paddingVertical: 13,
+        paddingVertical: 14,
         paddingHorizontal: 16,
-        borderRadius: radius.md,
+        borderRadius: radius.pill,
         alignItems: 'center',
         justifyContent: 'center',
         flexDirection: 'row',

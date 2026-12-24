@@ -1,12 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -26,14 +23,15 @@ import Svg, {
 import { AppBackground } from '@/components/AppBackground';
 import { GlassSurface } from '@/components/Glass';
 import { GuideCard } from '@/components/GuideCard';
-import { Reveal, useReducedMotion } from '@/components/motion';
+import { AnimatedModalSheet, Reveal, useFrozenValue, useReducedMotion } from '@/components/motion';
 import { SyncProgressCard } from '@/components/SyncProgressCard';
 import { Badge, Card, GhostButton, PrimaryButton, SectionTitle } from '@/components/UIKit';
 import { radius, spacing, type Theme } from '@/constants/theme';
 import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/hooks/useTheme';
 import { useSicauAuthUser } from '@/lib/authHooks';
-import { clearGrades, gradeSummary, saveGrades, useGrades, type GradeItem } from '@/lib/grades';
+import { triggerHaptic } from '@/lib/haptics';
+import { clearGrades, gradeSummary, hydrateGrades, saveGrades, useGrades, type GradeItem } from '@/lib/grades';
 import {
   computeScoreDistribution,
   computeTermTrends,
@@ -48,9 +46,8 @@ import {
   type ScoreTier,
   type TermTrendPoint,
 } from '@/lib/gradesVisual';
-import { campusOfMajor } from '@/lib/major';
 import { sicauAcademic, type QueryProgress } from '@/lib/sicauAcademic';
-import { actions, useAppState } from '@/lib/store';
+import { actions } from '@/lib/store';
 
 function tierColor(tier: ScoreTier, t: Theme): string {
   const isDark = t.scheme === 'dark';
@@ -153,8 +150,11 @@ export default function GradesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const authUser = useSicauAuthUser();
-  const { settings } = useAppState();
   const { items, at, rankings, warnings } = useGrades();
+
+  useEffect(() => {
+    void hydrateGrades().catch(() => {});
+  }, []);
 
   const [confirmClear, setConfirmClear] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -168,12 +168,24 @@ export default function GradesScreen() {
 
   const [selectedGrade, setSelectedGrade] = useState<GradeItem | null>(null);
   const [simOpen, setSimOpen] = useState(false);
+  const [simMounted, setSimMounted] = useState(false);
+
+  const openSim = () => {
+    setSimMounted(true);
+    setSimOpen(true);
+  };
 
   const terms = useMemo(() => {
     const set = new Set<string>();
     items.forEach((it) => set.add(it.term || '未标明学期'));
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [items]);
+
+  React.useEffect(() => {
+    if (termFilter !== 'all' && !terms.includes(termFilter)) {
+      setTermFilter('all');
+    }
+  }, [termFilter, terms]);
 
   const termScopedItems = useMemo(
     () => (termFilter === 'all' ? items : items.filter((it) => (it.term || '未标明学期') === termFilter)),
@@ -236,6 +248,7 @@ export default function GradesScreen() {
       router.push('/auth-login' as never);
       return;
     }
+    if (syncing) return;
     setSyncing(true);
     setError(null);
     setProgress({
@@ -245,17 +258,11 @@ export default function GradesScreen() {
     try {
       const res = await sicauAcademic.fetchGrades({ forceRefresh: true, onProgress: setProgress });
       await saveGrades(res.items, res.fetchedAt, { rankings: res.rankings, warnings: res.warnings });
-      const patch: Partial<typeof settings> = {};
-      if (res.detectedName && !settings.userName) patch.userName = res.detectedName;
-      if (res.detectedMajor && !settings.major) {
-        patch.major = res.detectedMajor;
-        const inferredCampus = campusOfMajor(res.detectedMajor);
-        if (inferredCampus && settings.campusSource !== 'manual') {
-          patch.campus = inferredCampus;
-          patch.campusSource = 'major';
-        }
-      }
-      if (Object.keys(patch).length > 0) actions.updateSettings(patch);
+      actions.backfillProfile({
+        name: res.detectedName ?? authUser.displayName,
+        major: res.detectedMajor,
+      });
+      triggerHaptic('success');
     } catch (err) {
       setError(err instanceof Error ? err.message : '成绩同步失败');
     } finally {
@@ -322,6 +329,16 @@ export default function GradesScreen() {
           }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            authUser ? (
+              <RefreshControl
+                refreshing={syncing}
+                onRefresh={() => void handleSync()}
+                tintColor={t.primary}
+                colors={[t.primary]}
+              />
+            ) : undefined
+          }
         >
           <View style={{ width: '100%', maxWidth: layout.dashboardMaxWidth, alignSelf: 'center' }}>
           <GuideCard
@@ -346,7 +363,7 @@ export default function GradesScreen() {
               <Text style={{ fontSize: 12.5, color: t.danger, lineHeight: 19 }}>
                 {items.length > 0 ? `刷新失败（已保留上次数据）：${error}` : error}
               </Text>
-              <GhostButton label="重新获取" icon="refresh-outline" onPress={() => void handleSync()} />
+              <GhostButton label="重新获取" icon="refresh-outline" onPress={() => void handleSync()} disabled={syncing} />
             </Card>
           ) : null}
 
@@ -436,8 +453,8 @@ export default function GradesScreen() {
                     ) : (
                       <Pressable
                         onPress={() => {
-                          void Haptics.selectionAsync().catch(() => {});
-                          setSimOpen(true);
+                          triggerHaptic('selection');
+                          openSim();
                         }}
                         style={{
                           marginLeft: 'auto',
@@ -615,7 +632,7 @@ export default function GradesScreen() {
                   <SortChip label="学分高→低" active={sortMode === 'creditDesc'} onPress={() => setSortMode('creditDesc')} />
                   {summary.failed > 0 ? (
                     <Pressable
-                      onPress={() => setSimOpen(true)}
+                      onPress={openSim}
                       style={{
                         marginLeft: 'auto',
                         flexDirection: 'row',
@@ -671,7 +688,7 @@ export default function GradesScreen() {
                           <Pressable
                             key={it.id}
                             onPress={() => {
-                              void Haptics.selectionAsync().catch(() => {});
+                              triggerHaptic('selection');
                               setSelectedGrade(it);
                             }}
                             style={({ pressed }) => ({
@@ -747,7 +764,7 @@ export default function GradesScreen() {
                 <GhostButton
                   label="打开 GPA / 目标加权模拟器"
                   icon="calculator-outline"
-                  onPress={() => setSimOpen(true)}
+                  onPress={openSim}
                 />
                 <PrimaryButton
                   label={authUser ? '一键刷新成绩与排名' : '登录后刷新成绩与排名'}
@@ -767,6 +784,7 @@ export default function GradesScreen() {
                       <View style={{ flex: 1 }}>
                         <PrimaryButton
                           label="清空"
+                          tone="danger"
                           onPress={() => {
                             void clearGrades();
                             setConfirmClear(false);
@@ -795,13 +813,15 @@ export default function GradesScreen() {
           onClose={() => setSelectedGrade(null)}
         />
 
-        {/* GPA / 目标加权模拟器弹层 */}
-        <GpaSimulatorModal
-          visible={simOpen}
-          baseItems={items}
-          bottomInset={insets.bottom}
-          onClose={() => setSimOpen(false)}
-        />
+        {/* GPA / 目标加权模拟器弹层（首次打开后才挂载，避免无谓初始化） */}
+        {simMounted ? (
+          <GpaSimulatorModal
+            visible={simOpen}
+            baseItems={items}
+            bottomInset={insets.bottom}
+            onClose={() => setSimOpen(false)}
+          />
+        ) : null}
       </View>
     </AppBackground>
   );
@@ -852,7 +872,13 @@ function RankingKpiCard({ data, accent }: { data: NormalizedRanking; accent: 'pr
   );
 }
 
-function TermTrendChart({ points, metric }: { points: TermTrendPoint[]; metric: 'average' | 'gpa' }) {
+const TermTrendChart = React.memo(function TermTrendChartInner({
+  points,
+  metric,
+}: {
+  points: TermTrendPoint[];
+  metric: 'average' | 'gpa';
+}) {
   const t = useTheme();
   const [chartW, setChartW] = useState(300);
 
@@ -945,7 +971,7 @@ function TermTrendChart({ points, metric }: { points: TermTrendPoint[]; metric: 
       </View>
     </Card>
   );
-}
+});
 
 function GradeDetailModal({
   item,
@@ -960,54 +986,50 @@ function GradeDetailModal({
 }) {
   const t = useTheme();
   const layout = useLayout();
-  const tier = item ? scoreTier(item.score, item.numeric) : 'neutral';
+  const displayItem = useFrozenValue(item, Boolean(item));
+  const tier = displayItem ? scoreTier(displayItem.score, displayItem.numeric) : 'neutral';
   const clr = tierColor(tier, t);
 
   const contribution = useMemo(() => {
-    if (!item || !item.credit || item.numeric === null) return null;
+    if (!displayItem || !displayItem.credit || displayItem.numeric === null) return null;
     const totalCredit = allItems
       .filter((x) => x.numeric !== null && (x.credit ?? 0) > 0)
       .reduce((s, x) => s + (x.credit ?? 0), 0);
     if (totalCredit <= 0) return null;
-    const share = (item.credit / totalCredit) * 100;
+    const share = (displayItem.credit / totalCredit) * 100;
     return `占已修百分制学分 ${share.toFixed(1)}%`;
-  }, [allItems, item]);
+  }, [allItems, displayItem]);
 
   return (
-    <Modal visible={Boolean(item)} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        onPress={onClose}
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(6, 14, 11, 0.54)',
-          justifyContent: layout.isWide ? 'center' : 'flex-end',
-          alignItems: layout.isWide ? 'center' : 'stretch',
-          paddingHorizontal: layout.isWide ? 24 : spacing.md,
-          paddingBottom: layout.isWide ? 0 : Math.max(bottomInset, spacing.lg),
-        }}
-      >
-        <Pressable
-          onPress={(e) => e.stopPropagation()}
-          style={layout.isWide ? { width: '100%', maxWidth: 520 } : undefined}
-        >
-          {item ? (
+    <AnimatedModalSheet
+      visible={Boolean(item)}
+      onClose={onClose}
+      placement={layout.isWide ? 'center' : 'bottom'}
+      maxWidth={520}
+      backdropColor="rgba(6, 14, 11, 0.54)"
+      backdropStyle={{
+        paddingHorizontal: layout.isWide ? 24 : spacing.md,
+        paddingBottom: layout.isWide ? 0 : Math.max(bottomInset, spacing.lg),
+      }}
+    >
+          {displayItem ? (
             <GlassSurface strong radiusValue={radius.xl} contentStyle={{ padding: spacing.lg, gap: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 17, fontWeight: '700', color: t.text, lineHeight: 23 }}>{item.course}</Text>
+                  <Text style={{ fontSize: 17, fontWeight: '700', color: t.text, lineHeight: 23 }}>{displayItem.course}</Text>
                   <View style={{ flexDirection: 'row', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                     <View style={{ backgroundColor: t.surfaceAlt, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill }}>
                       <Text style={{ fontSize: 11, fontWeight: '600', color: clr }}>{tierLabel(tier)}</Text>
                     </View>
-                    {item.nature ? (
+                    {displayItem.nature ? (
                       <View style={{ backgroundColor: t.surfaceAlt, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill }}>
-                        <Text style={{ fontSize: 11, color: t.textSecondary }}>{item.nature}</Text>
+                        <Text style={{ fontSize: 11, color: t.textSecondary }}>{displayItem.nature}</Text>
                       </View>
                     ) : null}
                   </View>
                 </View>
                 <Text style={{ fontSize: 32, fontWeight: '800', color: clr, fontVariant: ['tabular-nums'] }}>
-                  {item.score}
+                  {displayItem.score}
                 </Text>
               </View>
 
@@ -1019,22 +1041,20 @@ function GradeDetailModal({
                   gap: 8,
                 }}
               >
-                <DetailRow label="学期" value={item.term || '未标明'} />
-                <DetailRow label="学分" value={item.credit !== undefined ? `${item.credit} 学分` : '—'} />
-                <DetailRow label="课程绩点" value={item.gpa !== undefined ? String(item.gpa) : '—'} />
-                {item.courseCode ? <DetailRow label="课程代码" value={item.courseCode} /> : null}
-                {item.kind ? <DetailRow label="修读 / 考核" value={item.kind} /> : null}
-                {item.valid ? <DetailRow label="有效 / 来源" value={item.valid} /> : null}
-                {item.note ? <DetailRow label="备注" value={item.note} /> : null}
+                <DetailRow label="学期" value={displayItem.term || '未标明'} />
+                <DetailRow label="学分" value={displayItem.credit !== undefined ? `${displayItem.credit} 学分` : '—'} />
+                <DetailRow label="课程绩点" value={displayItem.gpa !== undefined ? String(displayItem.gpa) : '—'} />
+                {displayItem.courseCode ? <DetailRow label="课程代码" value={displayItem.courseCode} /> : null}
+                {displayItem.kind ? <DetailRow label="修读 / 考核" value={displayItem.kind} /> : null}
+                {displayItem.valid ? <DetailRow label="有效 / 来源" value={displayItem.valid} /> : null}
+                {displayItem.note ? <DetailRow label="备注" value={displayItem.note} /> : null}
                 {contribution ? <DetailRow label="加权权重" value={contribution} /> : null}
               </View>
 
               <GhostButton label="关闭" onPress={onClose} />
             </GlassSurface>
           ) : null}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    </AnimatedModalSheet>
   );
 }
 
@@ -1062,7 +1082,7 @@ function GpaSimulatorModal({
   );
 
   const toggleExclude = (id: string) => {
-    void Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     setExcluded((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -1075,7 +1095,7 @@ function GpaSimulatorModal({
     const credit = Number(draftCredit);
     const score = Number(draftScore);
     if (!Number.isFinite(credit) || credit <= 0 || !Number.isFinite(score) || score < 0 || score > 100) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    triggerHaptic('light');
     setExtras((prev) => [
       ...prev,
       {
@@ -1096,30 +1116,23 @@ function GpaSimulatorModal({
 
   const layout = useLayout();
   return (
-    <Modal visible={visible} transparent animationType={layout.isWide ? 'fade' : 'slide'} onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{
-          flex: 1,
-          justifyContent: layout.isWide ? 'center' : 'flex-end',
-          alignItems: layout.isWide ? 'center' : 'stretch',
-          backgroundColor: 'rgba(6, 14, 11, 0.56)',
-        }}
-      >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-        />
+    <AnimatedModalSheet
+      visible={visible}
+      onClose={onClose}
+      placement={layout.isWide ? 'center' : 'bottom'}
+      maxWidth={540}
+      keyboardAvoiding
+      backdropColor="rgba(6, 14, 11, 0.56)"
+      backdropStyle={{
+        paddingHorizontal: layout.isWide ? 24 : spacing.sm,
+        paddingBottom: layout.isWide ? 0 : Math.max(bottomInset, spacing.md),
+      }}
+      cardStyle={{ maxHeight: '84%' }}
+    >
         <GlassSurface
           strong
           radiusValue={radius.xl}
-          style={{
-            maxHeight: '84%',
-            width: layout.isWide ? '100%' : undefined,
-            maxWidth: layout.isWide ? 540 : undefined,
-            marginHorizontal: layout.isWide ? 24 : spacing.sm,
-            marginBottom: layout.isWide ? 0 : Math.max(bottomInset, spacing.md),
-          }}
+          style={{ width: '100%' }}
           contentStyle={{ padding: spacing.lg, gap: 12 }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1180,7 +1193,7 @@ function GpaSimulatorModal({
             </View>
           </View>
 
-          <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {/* 新增假设课程 */}
             <Text style={{ fontSize: 12.5, fontWeight: '700', color: t.text, marginBottom: 6 }}>添加假设课程</Text>
             <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
@@ -1332,8 +1345,7 @@ function GpaSimulatorModal({
             </View>
           </View>
         </GlassSurface>
-      </KeyboardAvoidingView>
-    </Modal>
+    </AnimatedModalSheet>
   );
 }
 
@@ -1379,7 +1391,7 @@ function SortChip({ label, active, onPress }: { label: string; active: boolean; 
   return (
     <Pressable
       onPress={() => {
-        void Haptics.selectionAsync().catch(() => {});
+        triggerHaptic('selection');
         onPress();
       }}
       style={{
@@ -1403,7 +1415,7 @@ function TermChip({ label, active, onPress }: { label: string; active: boolean; 
   return (
     <Pressable
       onPress={() => {
-        void Haptics.selectionAsync().catch(() => {});
+        triggerHaptic('selection');
         onPress();
       }}
       style={{

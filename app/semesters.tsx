@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, Card, GhostButton, PrimaryButton, SectionTitle } from '@/components/UIKit';
 import { radius, spacing } from '@/constants/theme';
-import { isoDate, mondayOf } from '@/lib/date';
+import { isoDate, isValidISODate, mondayOf } from '@/lib/date';
 import { actions, currentWeek, useAppState } from '@/lib/store';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -36,11 +36,12 @@ export default function SemestersScreen() {
   const [start, setStart] = useState(suggested.termStart);
   const [weeks, setWeeks] = useState<16 | 18 | 20>(settings.totalWeeks >= 20 ? 20 : settings.totalWeeks >= 18 ? 18 : 16);
 
-  const startInvalid = !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(new Date(start).getTime());
+  const startInvalid = !isValidISODate(start);
 
   const openCreator = () => {
     setName(suggested.termName);
     setStart(suggested.termStart);
+    setWeeks(settings.totalWeeks >= 20 ? 20 : settings.totalWeeks >= 18 ? 18 : 16);
     setCreating(true);
   };
 

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StatusBar, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
+  cancelAnimation,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
@@ -106,6 +107,7 @@ export function FocusDeskClock({
 
   useEffect(() => {
     if (!visible || reduced || !running) {
+      cancelAnimation(breath);
       breath.value = withTiming(0, { duration: 300 });
       return;
     }
@@ -114,6 +116,9 @@ export function FocusDeskClock({
       -1,
       true,
     );
+    return () => {
+      cancelAnimation(breath);
+    };
   }, [breath, reduced, running, visible]);
 
   const circleProps = useAnimatedProps(() => ({

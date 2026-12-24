@@ -9,7 +9,11 @@
  *    明文 = AES-128-CBC(PKCS7) 解密 ct，再按 UTF-8 解析为 JSON
  */
 
-import CryptoJS from 'crypto-js';
+import CryptoJS from 'crypto-js/core';
+import 'crypto-js/md5';
+import 'crypto-js/aes';
+import 'crypto-js/pad-pkcs7';
+import 'crypto-js/enc-utf8';
 
 export type JsonValue =
   | { [key: string]: JsonValue }

@@ -114,7 +114,9 @@ struct Palette {
       : LinearGradient(colors: [Color.white, Color(hex: "F4F7F3")], startPoint: .top, endPoint: .bottom)
   }
   var pill: Color { scheme == .dark ? Color(hex: "19322A") : Color(hex: "E2F0EB") }
-  var brand: Color { scheme == .dark ? Color(hex: "6BC4A6") : Color(hex: "2E8B6E") }
+  var brand: Color { scheme == .dark ? Color(hex: "6BC4A6") : Color(hex: "226D56") }
+  var exam: Color { scheme == .dark ? Color(hex: "F07A70") : Color(hex: "B83227") }
+  var examBg: Color { scheme == .dark ? Color(hex: "F07A70").opacity(0.16) : Color(hex: "B83227").opacity(0.09) }
 }
 
 struct DatePill: View {
@@ -149,11 +151,11 @@ struct CourseRow: View {
               .foregroundStyle(Color.white)
               .padding(.horizontal, 4)
               .padding(.vertical, 1)
-              .background(Color(hex: "D9483B"), in: RoundedRectangle(cornerRadius: 4))
+              .background(p.exam, in: RoundedRectangle(cornerRadius: 4))
           }
           Text(course.name)
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(course.isExam ? Color(hex: "D9483B") : p.ink)
+            .foregroundStyle(course.isExam ? p.exam : p.ink)
             .lineLimit(1)
           Spacer(minLength: 2)
           Text(course.time)
@@ -204,7 +206,7 @@ struct FocusRow: View {
           if let tag {
             Text(tag)
               .font(.system(size: 9, weight: .semibold))
-              .foregroundStyle(p.brand)
+              .foregroundStyle(item.isExam ? p.exam : p.brand)
               .lineLimit(1)
               .fixedSize()
           }
@@ -307,8 +309,9 @@ struct LargeView: View {
           VStack(alignment: .leading, spacing: 9) {
             ForEach(shown) { CourseRow(course: $0, p: p, showRoom: true) }
           }
-          if payload.more > 0 {
-            Text("还有 \(payload.more) 门课程，点开 App 查看完整课表")
+          let remaining = max(0, payload.courses.count - shown.count)
+          if remaining > 0 {
+            Text("还有 \(remaining) 门课程，点开 App 查看完整课表")
               .font(.system(size: 10.5))
               .foregroundStyle(p.faint)
               .padding(.top, 2)
@@ -324,11 +327,11 @@ struct LargeView: View {
               .foregroundStyle(.white)
               .padding(.horizontal, 6)
               .padding(.vertical, 2)
-              .background(Color(hex: "D9483B"), in: RoundedRectangle(cornerRadius: 5))
+              .background(p.exam, in: RoundedRectangle(cornerRadius: 5))
             VStack(alignment: .leading, spacing: 1) {
               Text("\(exam.name) · \(exam.label)")
                 .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(Color(hex: "D9483B"))
+                .foregroundStyle(p.exam)
                 .lineLimit(1)
               Text([exam.dateLabel, exam.time, exam.location, exam.seat.isEmpty ? "" : "座\(exam.seat)"].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.system(size: 10))
@@ -339,14 +342,14 @@ struct LargeView: View {
           }
           .padding(.horizontal, 10)
           .padding(.vertical, 7)
-          .background(Color(hex: "D9483B").opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+          .background(p.examBg, in: RoundedRectangle(cornerRadius: 10))
         }
 
         HStack {
           Text(
             payload.done == true
               ? (payload.doneText ?? "今日课程已经上完了")
-              : "共 \(payload.courses.count) 门课程"
+              : (payload.courses.isEmpty ? "好好休息" : "共 \(payload.courses.count) 门课程")
           )
           .font(.system(size: 10.5))
           .foregroundStyle(p.faint)
@@ -391,7 +394,7 @@ struct MediumView: View {
           if let exam = payload.upcomingExam {
             Text("近期考试：\(exam.name) · \(exam.label)（\(exam.dateLabel)）")
               .font(.system(size: 10, weight: .semibold))
-              .foregroundStyle(Color(hex: "D9483B"))
+              .foregroundStyle(p.exam)
               .lineLimit(1)
           }
         } else {
@@ -403,7 +406,7 @@ struct MediumView: View {
             if let exam = payload.upcomingExam, !shown.contains(where: { $0.isExam }) {
               Text("近期考试：\(exam.name) · \(exam.label)")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color(hex: "D9483B"))
+                .foregroundStyle(p.exam)
                 .lineLimit(1)
             } else {
               Text(
@@ -495,7 +498,7 @@ struct SmallView: View {
           if let exam = payload.upcomingExam {
             Text("考试：\(exam.name) · \(exam.label)")
               .font(.system(size: 9.5, weight: .semibold))
-              .foregroundStyle(Color(hex: "D9483B"))
+              .foregroundStyle(p.exam)
               .lineLimit(1)
           }
         }

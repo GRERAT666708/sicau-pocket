@@ -20,6 +20,7 @@ export type DiagEntry = {
 };
 
 const MAX_ENTRIES = 600;
+const MAX_MESSAGE_CHARS = 1000;
 let seq = 1;
 const buffer: DiagEntry[] = [];
 const listeners = new Set<() => void>();
@@ -42,12 +43,16 @@ export function diagLog(
   message: string,
   sensitive?: Record<string, string>,
 ): void {
+  const preTrimmed = message.length > 2000 ? message.slice(0, 2000) : message;
+  const redacted = redactText(preTrimmed);
+  const safeMessage =
+    redacted.length > MAX_MESSAGE_CHARS ? `${redacted.slice(0, MAX_MESSAGE_CHARS)}…[truncated]` : redacted;
   const entry: DiagEntry = {
     id: seq++,
     at: Date.now(),
     level,
     category,
-    message: redactText(message),
+    message: safeMessage,
     sensitive,
   };
   buffer.push(entry);

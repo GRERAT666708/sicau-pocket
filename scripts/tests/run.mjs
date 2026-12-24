@@ -72,6 +72,12 @@ registerHooks({
         return { url: pathToFileURL(path.join(base, 'index.ts')).href, shortCircuit: true };
       }
     }
+    if (specifier.startsWith('crypto-js/') && !path.extname(specifier)) {
+      const target = path.resolve(root, 'node_modules', `${specifier}.js`);
+      if (fs.existsSync(target)) {
+        return { url: pathToFileURL(target).href, shortCircuit: true };
+      }
+    }
     if (specifier.startsWith('./') || specifier.startsWith('../')) {
       const parentPath = context.parentURL ? fileURLToPath(context.parentURL) : root;
       const base = path.resolve(path.dirname(parentPath), specifier);
@@ -93,3 +99,5 @@ registerHooks({
 await import('./foundation.test.ts');
 await import('./academic.test.ts');
 await import('./layout.test.ts');
+await import('./scheduleShare.test.ts');
+await import('./motionHaptics.test.ts');

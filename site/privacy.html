@@ -6,9 +6,10 @@
 <title>隐私政策 · 青禾小站</title>
 <meta name="description" content="青禾小站隐私政策（站内 App 为泥龙课表）：不收集个人身份信息，没有服务器与账号体系，课表与专注记录只保存在本机。">
 <link rel="canonical" href="https://sicau-pocket.com/privacy.html">
-<meta name="theme-color" content="#176b47">
+<meta name="theme-color" content="#226d56" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1513" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/img/icon.png?v=20261130">
-<link rel="stylesheet" href="/assets/css/style.css?v=20261224c">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261224e">
 </head>
 <body>
 
@@ -80,7 +81,7 @@
   <p>这些内容都可以在应用内清除：<em>设置 → 清空课表 / 清空专注记录</em>，或在系统设置里清除应用数据、卸载应用。</p>
 
   <h2 id="network">4. 什么情况下会联网</h2>
-  <p>本应用只在以下情形发起网络请求。前三条直连四川农业大学自己的系统，最后一条是本项目的纯静态站点（只用来提示新版本），请求都不经过任何中转服务器：</p>
+  <p>本应用只在以下情形发起网络请求。前四条直连四川农业大学自己的系统，最后一条是本项目的纯静态站点（只用来提示新版本），请求都不经过任何中转服务器：</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>域名</th><th>目的</th><th>发送内容</th></tr></thead>
@@ -93,7 +94,7 @@
     </tbody>
   </table>
   </div>
-  <p>前三项由学校系统处理，其个人信息处理规则适用四川农业大学的相关规定，本应用无法控制。</p>
+  <p>前四项由学校系统处理，其个人信息处理规则适用四川农业大学的相关规定，本应用无法控制。</p>
   <p>版本检查是<strong>可关闭</strong>的：默认每 12 小时最多静默请求一次，只取一个版本号文件；取不到（离线、被墙、站点故障）就什么也不做，不影响课表、专注、校园卡等任何功能。到「设置 → 自动检查更新」关掉后，只有你自己点「检查更新」时才会联网。</p>
 
   <h2 id="webview">5. App 内置浏览器与"读取页面内容"</h2>
@@ -113,6 +114,7 @@
       <tr><td><code>VIBRATE</code></td><td>专注计时开始/结束时轻微震动反馈（可在系统中关闭）</td></tr>
       <tr><td><code>WRITE_EXTERNAL_STORAGE</code> / <code>READ_EXTERNAL_STORAGE</code>（仅 Android 12 及以下）</td><td>安装包自身与运行库的兼容性声明；本应用不会读取你的照片、文件或通讯录</td></tr>
       <tr><td><code>SYSTEM_ALERT_WINDOW</code></td><td>开发调试模式下开发者菜单使用；正式使用中不会弹出悬浮窗</td></tr>
+      <tr><td><code>REQUEST_INSTALL_PACKAGES</code></td><td>仅 Android 版在你主动点击应用内更新后，拉起系统安装器完成覆盖安装</td></tr>
     </tbody>
   </table>
   </div>
@@ -157,11 +159,11 @@
       <span>© <span id="year">2026</span> 青禾小站</span>
       <span>与四川农业大学官方无关</span>
       <span><a href="https://beian.miit.gov.cn/" rel="noopener" target="_blank">蜀ICP备2026071533号-1</a></span>
-      <a class="gongan" href="https://beian.mps.gov.cn/#/query/webSearch?code=51010702045039" rel="noreferrer" target="_blank"><img src="/assets/img/gongan.png" alt="公安备案" width="20" height="20" />川公网安备51010702045039号</a>
+      <a class="gongan" href="https://beian.mps.gov.cn/#/query/webSearch?code=51010702045039" rel="noreferrer" target="_blank"><img src="/assets/img/gongan.png?v=20261224e" alt="公安备案" width="18" height="20" />川公网安备51010702045039号</a>
     </div>
   </div>
 </footer>
 
-<script src="/assets/js/main.js?v=20261224c" defer></script>
+<script src="/assets/js/main.js?v=20261224e" defer></script>
 </body>
 </html>

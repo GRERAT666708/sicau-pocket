@@ -455,3 +455,13 @@ test('grades visual: scoreTier, distribution, term trends, sort/filter & GPA sim
   assert.ok((sim.deltaAverage ?? 0) > 0);
   assert.ok((sim.deltaGpa ?? 0) > 0);
 });
+
+test('parseExamWindow caches repeated lookups and returns consistent results', () => {
+  const input = '2027-01-06 09:00-11:00';
+  const a = parseExamWindow(input);
+  const b = parseExamWindow(input);
+  assert.ok(a);
+  assert.equal(a, b);
+  assert.equal(parseExamWindow('待定'), null);
+  assert.equal(parseExamWindow('待定'), null);
+});

@@ -14,6 +14,7 @@ import { CookieJar, readSetCookieHeaders } from './cookieJar';
 import { diagLog } from './diagLog';
 import { decodeGb2312 } from './gb2312';
 import { isAuthenticationPage } from './html';
+import { cleanPersonName } from './person';
 import {
   clearSavedCredentials,
   deletePersistedSession,
@@ -111,6 +112,10 @@ const defaultExecutor: HttpExecutor = async ({ url, method, headers, body, signa
   res.headers.forEach((v, k) => {
     headerMap[k.toLowerCase()] = v;
   });
+  const declaredLen = Number(headerMap['content-length']);
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_RESPONSE_BYTES) {
+    throw new SicauAuthError('invalid_response', '学校系统响应过大，已中止');
+  }
   const buf = await res.arrayBuffer();
   if (buf.byteLength > MAX_RESPONSE_BYTES) {
     throw new SicauAuthError('invalid_response', '学校系统响应过大，已中止');
@@ -177,6 +182,48 @@ function firstString(root: JsonValue, paths: string[][]): string | null {
     if (typeof val === 'boolean') return val ? 'true' : 'false';
   }
   return null;
+}
+
+const DISPLAY_NAME_PATHS = [
+  ['name'],
+  ['realName'],
+  ['realname'],
+  ['real_name'],
+  ['displayName'],
+  ['fullName'],
+  ['trueName'],
+  ['nickName'],
+  ['nick_name'],
+  ['xm'],
+  ['cn'],
+  ['userInfo', 'name'],
+  ['userInfo', 'realName'],
+  ['data', 'name'],
+  ['data', 'realName'],
+  ['data', 'realname'],
+  ['data', 'real_name'],
+  ['data', 'displayName'],
+  ['data', 'fullName'],
+  ['data', 'trueName'],
+  ['data', 'nickName'],
+  ['data', 'nick_name'],
+  ['data', 'xm'],
+  ['data', 'cn'],
+  ['data', 'user', 'name'],
+  ['data', 'user', 'realName'],
+  ['data', 'userInfo', 'name'],
+];
+
+function extractDisplayName(info: JsonValue, username: string): string | undefined {
+  for (const path of DISPLAY_NAME_PATHS) {
+    const val = firstValue(info, path);
+    if (typeof val !== 'string') continue;
+    if (val.trim() === username.trim()) continue;
+    const cleaned = cleanPersonName(val);
+    if (cleaned) return cleaned;
+  }
+  // 已确认 WebVPN /user/info 不含姓名字段，保留安静降级
+  return undefined;
 }
 
 function isFailurePayload(payload: JsonValue): boolean {
@@ -379,6 +426,10 @@ export class SicauAuthClient {
   }
 
   private clearInMemorySession(): void {
+    if (this.persistDebounceTimer) {
+      clearTimeout(this.persistDebounceTimer);
+      this.persistDebounceTimer = null;
+    }
     this.generation += 1;
     this.cookieJar.clear();
     this.user = null;
@@ -392,15 +443,47 @@ export class SicauAuthClient {
     this.emit();
   }
 
-  private async persistSessionQuietly(): Promise<void> {
+  private persistChain: Promise<void> = Promise.resolve();
+  private persistDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private schedulePersistSession(): void {
     if (!this.persistEnabled || !this.user) return;
-    await savePersistedSession({
-      version: 1,
-      savedAt: Date.now(),
-      cookies: this.cookieJar.getPersistedCookies(),
-      user: this.user,
-      webvpn: this.webvpn,
-    });
+    if (this.persistDebounceTimer) clearTimeout(this.persistDebounceTimer);
+    this.persistDebounceTimer = setTimeout(() => {
+      this.persistDebounceTimer = null;
+      void this.persistSessionQuietly();
+    }, 600);
+  }
+
+  private persistSessionQuietly(): Promise<void> {
+    if (this.persistDebounceTimer) {
+      clearTimeout(this.persistDebounceTimer);
+      this.persistDebounceTimer = null;
+    }
+    if (!this.persistEnabled || !this.user) return Promise.resolve();
+    const expectedGen = this.generation;
+    const task = this.persistChain
+      .catch(() => {})
+      .then(async () => {
+        if (!this.persistEnabled || !this.user || this.generation !== expectedGen) return;
+        try {
+          await savePersistedSession({
+            version: 1,
+            savedAt: Date.now(),
+            cookies: this.cookieJar.getPersistedCookies(),
+            user: this.user,
+            webvpn: this.webvpn,
+          });
+        } catch (err) {
+          diagLog('notice', 'storage', err instanceof Error ? `会话落盘失败：${err.message}` : '会话落盘失败');
+        }
+      });
+    this.persistChain = task;
+    return task;
+  }
+
+  invalidateJiaowuSession(): void {
+    this.webvpn.jiaowuReady = false;
   }
 
   private buildWebvpnUrl(path: string, redirect = this.webvpn.redirect): string {
@@ -484,14 +567,22 @@ export class SicauAuthClient {
       this.checkGeneration(expected, init.signal);
       if (res.setCookieHeaders.length > 0) {
         this.cookieJar.setFromHeaders(res.setCookieHeaders, currentUrl);
-        if (this.user) void this.persistSessionQuietly();
+        if (this.user) this.schedulePersistSession();
       }
 
       const loc = res.headers.location;
       if (init.followRedirects && [301, 302, 303, 307, 308].includes(res.status) && loc) {
         if (i === MAX_REDIRECTS) throw new SicauAuthError('upstream', '上游重定向次数过多');
+        const prevOrigin = new URL(currentUrl).origin;
         currentUrl = this.mapRedirect(loc, currentUrl);
-        if (res.status === 303) {
+        const nextOrigin = new URL(currentUrl).origin;
+        if (prevOrigin !== nextOrigin) {
+          delete headers.Authorization;
+          delete headers.authorization;
+          delete headers.Referer;
+          delete headers.referer;
+        }
+        if (method === 'POST' && (res.status === 301 || res.status === 302 || res.status === 303)) {
           method = 'GET';
           body = undefined;
           delete headers['Content-Type'];
@@ -564,37 +655,55 @@ export class SicauAuthClient {
   }
 
   async fetchCaptcha(signal?: AbortSignal, opts?: { force?: boolean }): Promise<CaptchaChallenge> {
+    const withCallerSignal = async (promise: Promise<CaptchaChallenge>): Promise<CaptchaChallenge> => {
+      if (!signal) return promise;
+      if (signal.aborted) throw new SicauAuthError('cancelled', '请求已取消');
+      return new Promise<CaptchaChallenge>((resolve, reject) => {
+        const onAbort = () => reject(new SicauAuthError('cancelled', '请求已取消'));
+        signal.addEventListener('abort', onAbort, { once: true });
+        promise.then(
+          (val) => {
+            signal.removeEventListener('abort', onAbort);
+            resolve(val);
+          },
+          (err) => {
+            signal.removeEventListener('abort', onAbort);
+            reject(err);
+          },
+        );
+      });
+    };
+
     if (!opts?.force && this.captchaInFlight) {
-      return this.captchaInFlight;
+      return withCallerSignal(this.captchaInFlight);
     }
     const expected = this.generation;
     const seq = (this.captchaSeq += 1);
     const task = (async () => {
-      await this.primeWebvpn(expected, signal, false);
-      this.checkGeneration(expected, signal);
+      await this.primeWebvpn(expected, undefined, false);
+      this.checkGeneration(expected);
 
       const res = await this.perform({
         url: `${SICAU_ENDPOINTS.authProxyPrefix}/api/v1/captcha?${SICAU_ENDPOINTS.authMarker}`,
         headers: { Accept: 'application/json' },
         expectedGeneration: expected,
-        signal,
       });
       const payload = this.parseAuthJson(res, '验证码');
       this.requireSuccess(payload, res.status, '验证码加载失败');
       const challenge = parseCaptchaPayload(payload);
-      this.checkGeneration(expected, signal);
+      this.checkGeneration(expected);
       if (seq === this.captchaSeq) {
         this.currentCaptchaUuid = challenge.uuid;
         diagLog('info', 'auth', `图形验证码获取成功（${challenge.byteLength} 字节，id=${challenge.uuid.slice(0, 4)}…）`);
-      } else {
-        diagLog('debug', 'auth', '丢弃过期并发验证码响应');
+        return challenge;
       }
-      return challenge;
+      diagLog('debug', 'auth', '丢弃过期并发验证码响应');
+      throw new SicauAuthError('cancelled', '验证码已刷新，请稍候');
     })();
 
     this.captchaInFlight = task;
     try {
-      return await task;
+      return await withCallerSignal(task);
     } finally {
       if (this.captchaInFlight === task) {
         this.captchaInFlight = null;
@@ -838,8 +947,15 @@ export class SicauAuthClient {
         restored.user.username;
       const userType =
         firstString(info, [['userType'], ['type'], ['data', 'userType'], ['data', 'type']]) ?? restored.user.userType;
+      const displayName =
+        extractDisplayName(info, username) ?? cleanPersonName(restored.user.displayName);
       this.checkGeneration(expected);
-      this.user = { username, userType, loggedInAt: restored.user.loggedInAt };
+      this.user = {
+        username,
+        userType,
+        loggedInAt: restored.user.loggedInAt,
+        ...(displayName ? { displayName } : {}),
+      };
       if (!this.webvpn.redirect) {
         this.webvpn.redirect = await this.getJiaowuRedirect(expected);
       }
@@ -849,7 +965,17 @@ export class SicauAuthClient {
       if (err instanceof SicauAuthError && err.code === 'auth_expired') {
         diagLog('notice', 'session', '上游明确拒绝已保存会话，清除本地登录状态');
         this.clearInMemorySession();
-        await deletePersistedSession();
+        const delTask = this.persistChain
+          .catch(() => {})
+          .then(async () => {
+            try {
+              await deletePersistedSession();
+            } catch {
+              // 忽略清除异常
+            }
+          });
+        this.persistChain = delTask;
+        await delTask;
         return null;
       }
       // 离线或学校上游抖动：保留本地会话，不摧毁登录态
@@ -874,7 +1000,15 @@ export class SicauAuthClient {
   async logout(): Promise<void> {
     diagLog('info', 'session', '退出登录并清理会话数据');
     this.clearInMemorySession();
-    if (this.persistEnabled) await deletePersistedSession();
+    if (this.persistEnabled) {
+      const task = this.persistChain
+        .catch(() => {})
+        .then(async () => {
+          await deletePersistedSession();
+        });
+      this.persistChain = task;
+      await task;
+    }
   }
 
   private async finishWebvpnLogin(
@@ -896,13 +1030,16 @@ export class SicauAuthClient {
 
     const info = await this.getWebvpnUserInfo(expected, signal);
     const redirect = await this.getJiaowuRedirect(expected, signal);
+    const resolvedUsername =
+      firstString(info, [['username'], ['userName'], ['number'], ['account'], ['data', 'username'], ['data', 'number']]) ??
+      fallbackUsername;
+    const displayName = extractDisplayName(info, resolvedUsername);
     const profile: AuthUserProfile = {
-      username:
-        firstString(info, [['username'], ['userName'], ['number'], ['account'], ['data', 'username'], ['data', 'number']]) ??
-        fallbackUsername,
+      username: resolvedUsername,
       userType:
         firstString(info, [['userType'], ['type'], ['data', 'userType'], ['data', 'type']]) ?? '',
       loggedInAt: Date.now(),
+      ...(displayName ? { displayName } : {}),
     };
     this.checkGeneration(expected, signal);
     this.user = profile;
@@ -1095,7 +1232,6 @@ export class SicauAuthClient {
       signal: opts.signal,
     });
     this.webvpn.lastJiaowuPath = normalized;
-    if (this.user) void this.persistSessionQuietly();
     return res;
   }
 

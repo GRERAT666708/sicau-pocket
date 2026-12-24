@@ -37,12 +37,19 @@ else
 fi
 
 VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$SITE_DIR/app/version.json" | head -1)"
-WANT_MD5="$(sed -n 's/.*"md5": *"\([0-9a-f]\{32\}\)".*/\1/p' "$SITE_DIR/app/version.json" | head -1)"
-if [[ "$SKIP_APK" != "1" && -n "$WANT_MD5" ]]; then
-  GOT_MD5="$(md5sum "$SITE_DIR/apk/sicau-pocket-latest.apk" | cut -d' ' -f1)"
-  if [[ "$GOT_MD5" != "$WANT_MD5" ]]; then
+WANT_SHA256="$(sed -n 's/.*"sha256": *"\([0-9a-f]\{64\}\)".*/\1/p' "$SITE_DIR/app/version.json" | head -1)"
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
+if [[ "$SKIP_APK" != "1" && -n "$WANT_SHA256" ]]; then
+  GOT_SHA256="$(sha256_file "$SITE_DIR/apk/sicau-pocket-latest.apk")"
+  if [[ "$GOT_SHA256" != "$WANT_SHA256" ]]; then
     echo "✗ 本地 apk/sicau-pocket-latest.apk 与 version.json（v$VERSION）对不上" >&2
-    echo "  本地 md5=$GOT_MD5  期望=$WANT_MD5" >&2
+    echo "  本地 sha256=$GOT_SHA256  期望=$WANT_SHA256" >&2
     echo "  请先执行：cp ../sicau-pocket-v$VERSION-arm64.apk site/apk/sicau-pocket-latest.apk" >&2
     exit 1
   fi
@@ -87,7 +94,7 @@ if [ -f "\$DIR/apk/sicau-pocket-latest.apk" ]; then
   echo "  · APK: \$(du -h "\$DIR/apk/sicau-pocket-latest.apk" | cut -f1) · md5 \$(md5sum "\$DIR/apk/sicau-pocket-latest.apk" | cut -d' ' -f1)"
 fi
 # 只保留最近两个版本化文件
-ls -1t "\$DIR"/apk/sicau-pocket-[0-9]*.apk 2>/dev/null | tail -n +3 | while read -r f; do rm -f "\$f"; done
+{ ls -1t "\$DIR"/apk/sicau-pocket-[0-9]*.apk 2>/dev/null || true; } | tail -n +3 | while read -r f; do [ -n "\$f" ] && rm -f "\$f"; done
 EOF
 
 echo "→ 3/3 自检"

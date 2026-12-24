@@ -238,27 +238,53 @@ export function busyAt(tt: RoomTimetable | undefined, day: number, start: number
   return hit;
 }
 
+const AUTO_SYNC_FAIL_COOLDOWN = 5 * 60 * 1000;
+let autoSyncInFlight: Promise<string | null> | null = null;
+let lastCatalogFailAt = 0;
+const lastBuildingFailAt = new Map<string, number>();
+
 /**
  * 前台自动补齐：打开 App / 从后台回到前台时调用。
  * iOS 的后台调度不保证准时，所以这里不依赖后台任务，改成「用的时候就补」：
  *   - 教室列表超过 7 天：静默拉一次（130KB，几秒）
  *   - 当前校区当前楼的教室课表超过 7 天：也补，但只补用户正在看的那一栋，避免流量爆炸
+ *   - 带在途去重与 5 分钟失败冷却，避免弱网反复重试耗电。
  */
-export async function autoSyncIfStale(campus?: Campus, building?: string): Promise<string | null> {
-  const notes: string[] = [];
-  if (!isFresh(store.catalogAt)) {
-    const res = await syncCatalog(true);
-    if (res.ok) notes.push(`教室列表 ${res.count} 间`);
-  }
-  if (campus && building) {
-    const rooms = roomsOf(store, campus, building);
-    const stale = rooms.filter((r) => !isFresh(store.roomData[r.bianhao]?.at ?? 0));
-    if (rooms.length && stale.length === rooms.length) {
-      const res = await syncBuilding(campus, building);
-      if (res.done) notes.push(`${building} ${res.done} 间教室课表`);
+export function autoSyncIfStale(campus?: Campus, building?: string): Promise<string | null> {
+  if (autoSyncInFlight) return autoSyncInFlight;
+  const task = (async () => {
+    const now = Date.now();
+    const notes: string[] = [];
+    if (!isFresh(store.catalogAt, now) && now - lastCatalogFailAt >= AUTO_SYNC_FAIL_COOLDOWN) {
+      const res = await syncCatalog(true);
+      if (res.ok) {
+        lastCatalogFailAt = 0;
+        notes.push(`教室列表 ${res.count} 间`);
+      } else {
+        lastCatalogFailAt = Date.now();
+      }
     }
-  }
-  return notes.length ? `已自动同步：${notes.join('、')}` : null;
+    if (campus && building) {
+      const key = `${campus}:${building}`;
+      const lastFail = lastBuildingFailAt.get(key) ?? 0;
+      const rooms = roomsOf(store, campus, building);
+      const stale = rooms.filter((r) => !isFresh(store.roomData[r.bianhao]?.at ?? 0, Date.now()));
+      if (rooms.length && stale.length === rooms.length && Date.now() - lastFail >= AUTO_SYNC_FAIL_COOLDOWN) {
+        const res = await syncBuilding(campus, building);
+        if (res.done && res.failed < res.total) {
+          lastBuildingFailAt.delete(key);
+          notes.push(`${building} ${res.done} 间教室课表`);
+        } else {
+          lastBuildingFailAt.set(key, Date.now());
+        }
+      }
+    }
+    return notes.length ? `已自动同步：${notes.join('、')}` : null;
+  })().finally(() => {
+    autoSyncInFlight = null;
+  });
+  autoSyncInFlight = task;
+  return task;
 }
 
 export function periodsOfGroup(start: number, end: number) {

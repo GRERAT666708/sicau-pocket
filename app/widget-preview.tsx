@@ -17,8 +17,8 @@ import { radius, spacing } from '@/constants/theme';
 const BAR = 3;
 
 const EMBLEM = {
-  light: require('@/assets/images/emblem-green.png'),
-  dark: require('@/assets/images/emblem-white.png'),
+  light: require('@/assets/images/emblem-widget.png'),
+  dark: require('@/assets/images/emblem-watermark-white.png'),
 };
 
 /** 和 SwiftUI 里 .overlay(alignment: .topTrailing) 的那张校徽水印一致 */

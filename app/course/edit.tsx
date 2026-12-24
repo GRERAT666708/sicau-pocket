@@ -48,11 +48,14 @@ export default function CourseEdit() {
     Object.fromEntries((editing?.slots ?? []).map((s) => [s.id, weeksToText(s.weeks)])),
   );
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const dismiss = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/schedule'));
 
   const patchSlot = (id: string, patch: Partial<CourseSlot>) =>
     setSlots((list) => list.map((s) => (s.id === id ? { ...s, ...patch } : s)));
 
   const onSave = () => {
+    if (saving) return;
     if (!name.trim()) {
       setError('请填写课程名称');
       return;
@@ -61,11 +64,22 @@ export default function CourseEdit() {
       setError('至少需要一个上课时段');
       return;
     }
-    const finalSlots = slots.map((s) => {
-      const text = weekTexts[s.id];
+    const finalSlots: CourseSlot[] = [];
+    for (const s of slots) {
+      const text = (weekTexts[s.id] ?? '').trim();
       const weeks = text ? parseWeeks(text) : s.weeks;
-      return { ...s, weeks: weeks.length ? weeks : s.weeks, start: Math.min(s.start, s.end), end: Math.max(s.start, s.end) };
-    });
+      if (text && weeks.length === 0) {
+        setError('周次格式有误，请输入如「1-16」「1,3,5」「1-16(单)」');
+        return;
+      }
+      finalSlots.push({
+        ...s,
+        weeks: weeks.length ? weeks : s.weeks,
+        start: Math.min(s.start, s.end),
+        end: Math.max(s.start, s.end),
+      });
+    }
+    setSaving(true);
     const course: Course = {
       id: editing?.id ?? uid('course'),
       name: name.trim(),
@@ -77,24 +91,25 @@ export default function CourseEdit() {
     };
     if (editing) actions.updateCourse(course);
     else actions.addCourse(course);
-    router.back();
+    dismiss();
   };
 
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
       style={{ flex: 1, backgroundColor: t.bg }}
     >
       <View
         style={{
-          paddingTop: insets.top + 6,
+          paddingTop: Platform.OS === 'ios' ? 14 : insets.top + 6,
           paddingHorizontal: spacing.md,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
         }}
       >
-        <Pressable onPress={() => router.back()} hitSlop={10} style={{ padding: 8 }}>
+        <Pressable onPress={dismiss} hitSlop={10} style={{ padding: 8 }}>
           <Ionicons name="close" size={22} color={t.text} />
         </Pressable>
         <Text style={{ fontSize: 16, fontWeight: '700', color: t.text }}>{editing ? '编辑课程' : '添加课程'}</Text>
@@ -103,7 +118,11 @@ export default function CourseEdit() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 80 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 80 }}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
         <Field label="课程名称">
           <TextInput
             value={name}

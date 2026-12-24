@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBackground } from '@/components/AppBackground';
 import { PressScale, Reveal } from '@/components/motion';
 import { Card, GhostButton, PrimaryButton, SectionTitle } from '@/components/UIKit';
-import { courseColors, radius, spacing } from '@/constants/theme';
+import { courseColors, coursePalette, radius, spacing } from '@/constants/theme';
 import { WEEKDAY_LABELS, weeksToText } from '@/lib/date';
 import { periodRangeText } from '@/lib/periods';
+import { buildCourseColorMap } from '@/lib/scheduleVisual';
 import { actions, useAppState } from '@/lib/store';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -34,57 +35,68 @@ export default function CourseDetail() {
   const insets = useSafeAreaInsets();
   const { courses } = useAppState();
   const [confirming, setConfirming] = useState(false);
+  const colorMap = React.useMemo(() => buildCourseColorMap(courses, coursePalette.length), [courses]);
   const course = courses.find((c) => c.id === id);
+  const dismiss = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/schedule'));
 
   if (!course) {
     return (
       <AppBackground watermark={false}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
           <Text style={{ fontSize: 15, color: t.textSecondary }}>课程不存在或已被删除</Text>
-          <GhostButton label="返回" onPress={() => router.back()} />
+          <GhostButton label="返回" onPress={dismiss} />
         </View>
       </AppBackground>
     );
   }
 
-  const c = courseColors(course.colorIndex, t.scheme);
+  const c = courseColors(colorMap.get(course.id) ?? course.colorIndex, t.scheme);
   const allWeeksText = weeksToText(Array.from(new Set(course.slots.flatMap((s) => s.weeks))));
 
   return (
     <AppBackground watermark={false}>
-      <View
-        style={{
-          paddingTop: insets.top + 8,
-          paddingHorizontal: spacing.md,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <PressScale
-          onPress={() => router.back()}
-          scaleTo={0.9}
-          contentStyle={{
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            backgroundColor: t.surfaceAlt,
+      {Platform.OS === 'ios' ? null : (
+        <View
+          style={{
+            paddingTop: insets.top + 8,
+            paddingHorizontal: spacing.md,
+            flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: 'space-between',
           }}
         >
-          <Ionicons name="close" size={20} color={t.text} />
-        </PressScale>
-        <PressScale
-          onPress={() => router.push(`/course/edit?id=${course.id}`)}
-          scaleTo={0.94}
-          contentStyle={{ paddingHorizontal: 10, paddingVertical: 8 }}
-        >
-          <Text style={{ fontSize: 14.5, color: t.primary, fontWeight: '600' }}>编辑</Text>
-        </PressScale>
-      </View>
+          <PressScale
+            onPress={dismiss}
+            scaleTo={0.9}
+            contentStyle={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              backgroundColor: t.surfaceAlt,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="close" size={20} color={t.text} />
+          </PressScale>
+          <PressScale
+            onPress={() => router.push(`/course/edit?id=${course.id}`)}
+            scaleTo={0.94}
+            contentStyle={{ paddingHorizontal: 10, paddingVertical: 8 }}
+          >
+            <Text style={{ fontSize: 14.5, color: t.primary, fontWeight: '600' }}>编辑</Text>
+          </PressScale>
+        </View>
+      )}
 
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{
+          padding: spacing.lg,
+          paddingTop: Platform.OS === 'ios' ? 28 : spacing.lg,
+          paddingBottom: Math.max(insets.bottom + 32, 48),
+        }}
+        showsVerticalScrollIndicator={false}
+      >
         <Reveal index={0}>
           <View
             style={{
@@ -182,7 +194,7 @@ export default function CourseDetail() {
                     scaleTo={0.96}
                     onPress={() => {
                       actions.removeCourse(course.id);
-                      router.back();
+                      dismiss();
                     }}
                     style={{ flex: 1 }}
                     contentStyle={{

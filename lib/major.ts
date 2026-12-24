@@ -156,8 +156,8 @@ export function resolveMajorName(input: string | undefined | null): string | und
   if (!input) return undefined;
   let text = input.trim().replace(/\s+/g, '');
   if (!text) return undefined;
-  // 去掉年级班号：动医202508 → 动医
-  text = text.replace(/[（(]?\d{4}\d{0,2}[）)]?$/g, '');
+  // 去掉年级班号：动医202508 / 风景园林202501班 → 动医 / 风景园林
+  text = text.replace(/[（(]?\d{4}\d{0,2}[）)]?\s*班?$/g, '').replace(/班$/, '');
   if (!text) return undefined;
 
   const allMajors: string[] = [];
@@ -165,12 +165,15 @@ export function resolveMajorName(input: string | undefined | null): string | und
   // 已经是全名
   const exact = allMajors.find((m) => m === text);
   if (exact) return exact;
-  const contained = allMajors.find((m) => text.includes(m));
+  // 按名称长度降序匹配，防止「园林」抢在「风景园林」之前命中
+  const sortedMajors = [...allMajors].sort((a, b) => b.length - a.length);
+  const contained = sortedMajors.find((m) => text.includes(m));
   if (contained) return contained;
 
-  // 简称
+  // 简称（同样按长度降序）
   if (SHORT_TO_FULL[text]) return SHORT_TO_FULL[text];
-  for (const [short, full] of Object.entries(SHORT_TO_FULL)) {
+  const sortedShorts = Object.entries(SHORT_TO_FULL).sort((a, b) => b[0].length - a[0].length);
+  for (const [short, full] of sortedShorts) {
     if (text.startsWith(short) || text.includes(short)) return full;
   }
   return undefined;

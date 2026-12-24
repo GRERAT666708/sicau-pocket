@@ -12,8 +12,8 @@
 
   --ink-900: #14221d;
   --ink-700: #364b43;
-  --ink-500: #5c716a;
-  --ink-300: #849992;
+  --ink-500: #4c625b;
+  --ink-300: #5c716a;
   --line: #dde7e2;
   --line-strong: #c7d6cf;
 
@@ -27,10 +27,10 @@
   --nav-bg: rgba(255, 255, 255, 0.78);
   --nav-bg-scrolled: rgba(255, 255, 255, 0.9);
 
-  --accent: var(--green-700);
-  --accent-hover: var(--green-800);
-  --btn-bg: var(--green-700);
-  --btn-bg-hover: var(--green-800);
+  --accent: var(--green-800);
+  --accent-hover: #195643;
+  --btn-bg: var(--green-800);
+  --btn-bg-hover: #195643;
   --btn-fg: #ffffff;
   --btn-highlight: rgba(255, 255, 255, 0.22);
   --pill-border: rgba(46, 139, 110, 0.16);
@@ -83,8 +83,8 @@
     --green-50: #132520;
     --accent: #6bc4a6;
     --accent-hover: #84d4b9;
-    --btn-bg: #2e8b6e;
-    --btn-bg-hover: #399a7b;
+    --btn-bg: #226d56;
+    --btn-bg-hover: #297c63;
     --btn-highlight: rgba(255, 255, 255, 0.16);
     --pill-border: rgba(107, 196, 166, 0.24);
     --badge-border: rgba(107, 196, 166, 0.18);
@@ -796,7 +796,7 @@ footer {
 .foot-bottom a { color: var(--ink-300); }
 .foot-bottom a:hover { color: var(--ink-700); }
 .foot-bottom a.gongan { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.foot-bottom a.gongan img { display: block; flex: 0 0 auto; width: 20px; height: 20px; opacity: .95; }
+.foot-bottom a.gongan img { display: block; flex: 0 0 auto; width: 18px; height: 20px; object-fit: contain; opacity: .95; }
 
 @media (max-width: 560px) {
   .foot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 18px; }
@@ -953,6 +953,7 @@ footer {
 }
 .compare-table td.col-ours {
   color: var(--ink-900);
+  background: var(--green-50);
   background: color-mix(in srgb, var(--green-50) 70%, transparent);
 }
 .compare-table td.col-other {

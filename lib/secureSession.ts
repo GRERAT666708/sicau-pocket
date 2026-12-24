@@ -34,6 +34,8 @@ export type AuthUserProfile = {
   username: string;
   userType: string;
   loggedInAt: number;
+  /** 统一认证 /user/info 返回的真实姓名（若上游提供，仅存本机） */
+  displayName?: string;
 };
 
 export type WebVPNState = {
@@ -66,11 +68,13 @@ async function isSecureAvailable(): Promise<boolean> {
     return false;
   }
   try {
-    secureAvailableCache = await mod.isAvailableAsync();
+    const avail = await mod.isAvailableAsync();
+    secureAvailableCache = avail;
+    return avail;
   } catch {
-    secureAvailableCache = false;
+    // 瞬时异常不永久缓存为不可用，下次重试
+    return false;
   }
-  return secureAvailableCache;
 }
 
 async function readSecret(key: string): Promise<string | null> {
@@ -122,7 +126,14 @@ export async function loadPersistedSession(): Promise<PersistedAuthSession | nul
     const raw = await readSecret(SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PersistedAuthSession;
-    if (!parsed || parsed.version !== 1 || !parsed.user?.username) {
+    if (
+      !parsed ||
+      parsed.version !== 1 ||
+      !parsed.user?.username ||
+      !Array.isArray(parsed.cookies) ||
+      !parsed.webvpn ||
+      typeof parsed.webvpn !== 'object'
+    ) {
       await deleteSecret(SESSION_KEY);
       return null;
     }
@@ -163,7 +174,11 @@ export async function loadSavedCredentials(): Promise<SavedCredentials | null> {
 }
 
 export async function saveCredentials(creds: SavedCredentials): Promise<void> {
-  await writeSecret(CREDENTIALS_KEY, JSON.stringify(creds));
+  try {
+    await writeSecret(CREDENTIALS_KEY, JSON.stringify(creds));
+  } catch (err) {
+    diagLog('error', 'storage', `保存凭据失败: ${err instanceof Error ? err.message : 'unknown'}`);
+  }
 }
 
 export async function clearSavedCredentials(): Promise<void> {

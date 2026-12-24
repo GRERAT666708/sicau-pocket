@@ -178,8 +178,7 @@ if(bad.length){ console.log("⚠️  expo 包版本和 SDK 58 不一致："); ba
 
 echo "→ 开始构建（首次会下载 Gradle 依赖，约 2GB；之后增量很快）"
 cd "$ROOT/android"
-if [[ "$ABI" == "arm64" ]]; then
-  # 同步图标到 Android 资源（prebuild 只在首次生成，改图标后需要手动同步）
+# 同步图标到 Android 资源（prebuild 只在首次生成，改图标后需要手动同步）
 if [ -f "$ROOT/assets/images/icon.png" ] && [ -d "$ROOT/android/app/src/main/res" ]; then
   "$PY_BIN" - "$ROOT" <<'PYEOF'
 import sys, os
@@ -208,12 +207,13 @@ fi
 # 结果就是改了 EXPO_PUBLIC_* 之后装上去还是旧值（踩过一次）。
 if [[ "$KEEP_BUNDLE" != "1" ]]; then
   echo "→ 清理旧的 JS bundle 与 Metro 缓存（保证 EXPO_PUBLIC_* 生效）"
-  rm -f android/app/build/generated/assets/react/release/index.android.bundle
-  rm -f android/app/build/intermediates/assets/release/mergeReleaseAssets/index.android.bundle
+  rm -f app/build/generated/assets/react/release/index.android.bundle
+  rm -f app/build/intermediates/assets/release/mergeReleaseAssets/index.android.bundle
   rm -rf "${TMPDIR:-/tmp}/metro-cache" "${TMPDIR:-/tmp}"/metro-file-map-*
 fi
 
-gradle :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+if [[ "$ABI" == "arm64" ]]; then
+  gradle :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
 else
   gradle :app:assembleRelease --no-daemon
 fi

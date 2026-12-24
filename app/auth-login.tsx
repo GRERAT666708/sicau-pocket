@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { triggerHaptic } from '@/lib/haptics';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -28,6 +28,7 @@ import { radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { useSicauAuthUser } from '@/lib/authHooks';
 import { sicauAcademic } from '@/lib/sicauAcademic';
+import { actions } from '@/lib/store';
 import {
   normalizeCaptchaInput,
   sicauAuth,
@@ -74,6 +75,8 @@ export default function AuthLoginScreen() {
   const [wechatState, setWechatState] = useState<WechatLoginState | null>(null);
   const [loadingWechat, setLoadingWechat] = useState(false);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wechatFailedRef = useRef(false);
   const wechatActiveRef = useRef(false);
   const wechatStateRef = useRef<WechatLoginState | null>(null);
   const pwdInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -115,7 +118,7 @@ export default function AuthLoginScreen() {
     const normalized = normalizeCaptchaInput(raw);
     setCaptchaInput((prev) => {
       if (prev.length < 4 && normalized.length === 4) {
-        void Haptics.selectionAsync().catch(() => {});
+        triggerHaptic('selection');
       }
       return normalized;
     });
@@ -133,25 +136,65 @@ export default function AuthLoginScreen() {
   }, []);
 
   useEffect(() => {
+    return () => {
+      stopWechatPolling();
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    };
+  }, [stopWechatPolling]);
+
+  useEffect(() => {
     if (currentUser) return;
     if (mode === 'password' || mode === 'sms') {
       stopWechatPolling();
+      wechatFailedRef.current = false;
       if (!captchaLoadedRef.current) {
         captchaLoadedRef.current = true;
         void refreshCaptcha();
       }
     }
-    return () => stopWechatPolling();
   }, [mode, currentUser, stopWechatPolling, refreshCaptcha]);
 
   useEffect(() => {
     if (cooldownUntil <= Date.now()) return;
-    const id = setInterval(() => setNowTs(Date.now()), 1000);
+    const id = setInterval(() => {
+      const now = Date.now();
+      setNowTs(now);
+      if (now >= cooldownUntil) clearInterval(id);
+    }, 1000);
     return () => clearInterval(id);
   }, [cooldownUntil]);
 
+  const pollWechatTick = useCallback(
+    async (cur: WechatLoginState) => {
+      if (!wechatActiveRef.current) return;
+      try {
+        const next = await sicauAuth.pollWechatLogin(cur);
+        if (!wechatActiveRef.current) return;
+        setWechatState(next);
+        if (next.status === 'success') {
+          stopWechatPolling();
+          if (next.user?.displayName) actions.backfillProfile({ name: next.user.displayName });
+          setNotice(next.user?.displayName ? `微信扫码登录成功，欢迎 ${next.user.displayName}` : '微信扫码登录成功');
+          return;
+        }
+        if (next.status === 'expired' || next.status === 'bindRequired') {
+          stopWechatPolling();
+          return;
+        }
+        pollTimerRef.current = setTimeout(() => void pollWechatTick(next), 2500);
+      } catch (err) {
+        if (err instanceof SicauAuthError && err.code === 'cancelled') return;
+        if (!wechatActiveRef.current) return;
+        setError(err instanceof Error ? err.message : '微信登录轮询失败');
+        pollTimerRef.current = setTimeout(() => void pollWechatTick(cur), 4000);
+      }
+    },
+    [stopWechatPolling],
+  );
+
   const startWechatFlow = useCallback(async () => {
     stopWechatPolling();
+    wechatFailedRef.current = false;
     setLoadingWechat(true);
     setError(null);
     setNotice(null);
@@ -159,49 +202,32 @@ export default function AuthLoginScreen() {
       const started = await sicauAuth.startWechatLogin();
       setWechatState(started);
       wechatActiveRef.current = true;
-
-      const tick = async (cur: WechatLoginState) => {
-        if (!wechatActiveRef.current) return;
-        try {
-          const next = await sicauAuth.pollWechatLogin(cur);
-          if (!wechatActiveRef.current) return;
-          setWechatState(next);
-          if (next.status === 'success') {
-            stopWechatPolling();
-            setNotice('微信扫码登录成功');
-            return;
-          }
-          if (next.status === 'expired' || next.status === 'bindRequired') {
-            stopWechatPolling();
-            return;
-          }
-          pollTimerRef.current = setTimeout(() => void tick(next), 2500);
-        } catch (err) {
-          if (err instanceof SicauAuthError && err.code === 'cancelled') return;
-          if (!wechatActiveRef.current) return;
-          setError(err instanceof Error ? err.message : '微信登录轮询失败');
-          pollTimerRef.current = setTimeout(() => void tick(cur), 4000);
-        }
-      };
-
-      pollTimerRef.current = setTimeout(() => void tick(started), 2500);
+      pollTimerRef.current = setTimeout(() => void pollWechatTick(started), 2500);
     } catch (err) {
+      wechatFailedRef.current = true;
       setError(err instanceof Error ? err.message : '获取微信登录二维码失败');
     } finally {
       setLoadingWechat(false);
     }
-  }, [stopWechatPolling]);
+  }, [pollWechatTick, stopWechatPolling]);
 
   useEffect(() => {
-    if (!currentUser && mode === 'wechat' && !wechatState && !loadingWechat) {
+    if (!currentUser && mode === 'wechat' && !wechatState && !loadingWechat && !wechatFailedRef.current) {
       void startWechatFlow();
     }
   }, [mode, currentUser, wechatState, loadingWechat, startWechatFlow]);
 
-  // 切去微信确认后返回 App：自动补一次轮询，避免轮询因后台挂起中断
+  // 切后台暂停微信轮询省电；切去微信确认后返回 App 时自动补一次轮询并恢复
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState !== 'active' || mode !== 'wechat' || currentUser) return;
+      if (nextState !== 'active') {
+        if (pollTimerRef.current) {
+          clearTimeout(pollTimerRef.current);
+          pollTimerRef.current = null;
+        }
+        return;
+      }
+      if (mode !== 'wechat' || currentUser) return;
       const active = wechatStateRef.current;
       if (!active || active.status === 'expired' || active.status === 'success' || active.status === 'bindRequired') return;
       if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
@@ -209,20 +235,23 @@ export default function AuthLoginScreen() {
       void sicauAuth
         .pollWechatLogin(active)
         .then((res) => {
+          if (!wechatActiveRef.current) return;
           setWechatState(res);
           if (res.status === 'success') {
             stopWechatPolling();
-            setNotice('微信扫码登录成功');
+            if (res.user?.displayName) actions.backfillProfile({ name: res.user.displayName });
+            setNotice(res.user?.displayName ? `微信扫码登录成功，欢迎 ${res.user.displayName}` : '微信扫码登录成功');
           } else if (res.status !== 'expired' && res.status !== 'bindRequired') {
-            pollTimerRef.current = setTimeout(() => void startWechatFlow(), 60_000);
+            pollTimerRef.current = setTimeout(() => void pollWechatTick(res), 2500);
           }
         })
         .catch(() => {});
     });
     return () => sub.remove();
-  }, [mode, currentUser, stopWechatPolling, startWechatFlow]);
+  }, [mode, currentUser, pollWechatTick, stopWechatPolling]);
 
   const handlePasswordLogin = async () => {
+    if (busy) return;
     if (!captcha) {
       setError('请先加载图形验证码');
       return;
@@ -231,28 +260,34 @@ export default function AuthLoginScreen() {
     setError(null);
     setNotice(null);
     try {
-      await sicauAuth.loginWithPassword({
+      const profile = await sicauAuth.loginWithPassword({
         username,
         password,
         captcha: captchaInput,
         uuid: captcha.uuid,
         rememberPassword,
       });
+      if (profile.displayName) actions.backfillProfile({ name: profile.displayName });
       if (!rememberPassword) {
         setPassword('');
         setHasSavedCreds(false);
       } else {
         setHasSavedCreds(true);
       }
-      setNotice('登录成功，现在可一键同步课表、成绩与考试');
+      setNotice(
+        profile.displayName
+          ? `登录成功，欢迎 ${profile.displayName}！现在可一键同步课表、成绩与考试`
+          : '登录成功，现在可一键同步课表、成绩与考试',
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : '登录失败';
       if (err instanceof SicauAuthError && err.code === 'invalid_captcha') {
         setError(`${msg}，已为你刷新验证码`);
         setCaptchaShakeKey((k) => k + 1);
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+        triggerHaptic('error');
         void refreshCaptcha({ preserveError: true, force: true });
-        setTimeout(() => captchaInputRef.current?.focus(), 120);
+        if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = setTimeout(() => captchaInputRef.current?.focus(), 120);
       } else {
         setError(msg);
       }
@@ -262,6 +297,7 @@ export default function AuthLoginScreen() {
   };
 
   const handleSendSms = async () => {
+    if (busy) return;
     if (!captcha) {
       setError('请先加载图形验证码');
       return;
@@ -283,7 +319,7 @@ export default function AuthLoginScreen() {
       if (err instanceof SicauAuthError && err.code === 'invalid_captcha') {
         setError(`${msg}，已为你刷新验证码`);
         setCaptchaShakeKey((k) => k + 1);
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+        triggerHaptic('error');
         void refreshCaptcha({ preserveError: true, force: true });
       } else {
         setError(msg);
@@ -294,13 +330,15 @@ export default function AuthLoginScreen() {
   };
 
   const handleSmsLogin = async () => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      await sicauAuth.loginWithSms({ phone, code: smsCode });
+      const profile = await sicauAuth.loginWithSms({ phone, code: smsCode });
+      if (profile.displayName) actions.backfillProfile({ name: profile.displayName });
       setSmsCode('');
-      setNotice('短信登录成功');
+      setNotice(profile.displayName ? `短信登录成功，欢迎 ${profile.displayName}` : '短信登录成功');
     } catch (err) {
       setError(err instanceof Error ? err.message : '短信登录失败');
     } finally {

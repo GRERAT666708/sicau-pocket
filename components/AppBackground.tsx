@@ -4,8 +4,8 @@ import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-n
 
 import { useTheme } from '@/hooks/useTheme';
 
-const EMBLEM_LIGHT = require('../assets/images/emblem-green.png');
-const EMBLEM_DARK = require('../assets/images/emblem-white.png');
+const EMBLEM_LIGHT = require('../assets/images/emblem-watermark-green.png');
+const EMBLEM_DARK = require('../assets/images/emblem-watermark-white.png');
 
 /**
  * 页面统一背景：柔和渐变 + 金牛水印。

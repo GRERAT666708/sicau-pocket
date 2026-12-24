@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { triggerHaptic } from '@/lib/haptics';
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -12,7 +12,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DUR, SPRING, useReducedMotion } from '@/components/motion';
+import { DUR, useMotionProfile } from '@/components/motion';
+import type { MotionProfile } from '@/lib/motionProfile';
 import { useLayout } from '@/hooks/useLayout';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -42,7 +43,7 @@ function TabItemContent({
   primary,
   inactive,
   pillW,
-  reduced,
+  profile,
 }: {
   name: keyof typeof Ionicons.glyphMap;
   label: string;
@@ -50,9 +51,11 @@ function TabItemContent({
   primary: string;
   inactive: string;
   pillW: number;
-  reduced: boolean;
+  profile: MotionProfile;
 }) {
-  const iconScale = useSharedValue(focused ? 1.08 : 1);
+  const reduced = profile.disabled;
+  const focusScale = profile.preset === 'lively' ? 1.15 : profile.preset === 'calm' ? 1.04 : 1.08;
+  const iconScale = useSharedValue(focused ? focusScale : 1);
   const labelProgress = useSharedValue(focused ? 1 : 0);
 
   useEffect(() => {
@@ -62,13 +65,13 @@ function TabItemContent({
       return;
     }
     iconScale.value = focused
-      ? withSpring(1.08, SPRING.light)
-      : withTiming(1, { duration: DUR.fast, easing: Easing.out(Easing.quad) });
+      ? withSpring(focusScale, profile.springLight)
+      : withTiming(1, { duration: Math.max(80, Math.round(DUR.fast * profile.durationScale)), easing: Easing.out(Easing.quad) });
     labelProgress.value = withTiming(focused ? 1 : 0, {
-      duration: focused ? DUR.base : DUR.fast,
+      duration: Math.max(90, Math.round((focused ? DUR.base : DUR.fast) * profile.durationScale)),
       easing: Easing.out(Easing.cubic),
     });
-  }, [focused, iconScale, labelProgress, reduced]);
+  }, [focusScale, focused, iconScale, labelProgress, profile.durationScale, profile.springLight, reduced]);
 
   const iconStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: -14 * labelProgress.value }, { scale: iconScale.value }],
@@ -129,7 +132,8 @@ function TabItemContent({
 export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
   const t = useTheme();
   const layout = useLayout();
-  const reduced = useReducedMotion();
+  const profile = useMotionProfile();
+  const reduced = profile.disabled;
   const insets = useSafeAreaInsets();
 
   const [innerWidth, setInnerWidth] = useState(0);
@@ -138,7 +142,7 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
   const count = Math.max(state.routes.length, 1);
   const segW = innerWidth > 0 ? innerWidth / count : 0;
   const maxPillW = layout.isFloatingBarCompact ? 96 : 86;
-  const pillW = segW > 0 ? Math.min(maxPillW, Math.max(70, Math.floor(segW * 0.94))) : DEFAULT_PILL_W;
+  const pillW = segW > 0 ? Math.min(maxPillW, Math.max(56, Math.floor(segW * 0.94))) : DEFAULT_PILL_W;
   const isDark = t.scheme === 'dark';
   const glassBar = Platform.OS === 'ios' && isLiquidGlassAvailable();
   // 外层高度：paddingVertical(8*2) + TabItemContent(42) + item paddingVertical(4*2) = 66pt → 胶囊圆角 33pt
@@ -152,10 +156,18 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
   const dragGlow = useSharedValue(0);
   const didMeasure = useRef(false);
   const lastSegWRef = useRef(0);
+  const pendingTargetRef = useRef<number | null>(null);
+  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
+    };
+  }, []);
 
   // 最新值存入 ref，确保 PanResponder 闭包不读到陈旧状态
-  const layoutRef = useRef({ segW: 0, pillW: DEFAULT_PILL_W, count, activeIndex: state.index, reduced });
-  layoutRef.current = { segW, pillW, count, activeIndex: state.index, reduced };
+  const layoutRef = useRef({ segW: 0, pillW: DEFAULT_PILL_W, count, activeIndex: state.index, reduced, profile });
+  layoutRef.current = { segW, pillW, count, activeIndex: state.index, reduced, profile };
 
   const navRef = useRef({ routes: state.routes, emitter, navigateToTab, navigation });
   navRef.current = { routes: state.routes, emitter, navigateToTab, navigation };
@@ -163,6 +175,17 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
   const dragStartRef = useRef({ grantX: 0, startPillX: 0, lastHover: state.index, didDrag: false });
 
   useEffect(() => {
+    if (pendingTargetRef.current !== null) {
+      if (state.index === pendingTargetRef.current) {
+        pendingTargetRef.current = null;
+        if (pendingTimerRef.current) {
+          clearTimeout(pendingTimerRef.current);
+          pendingTimerRef.current = null;
+        }
+      } else {
+        return;
+      }
+    }
     if (segW <= 0 || draggingIndex !== null) return;
     const target = state.index * segW + (segW - pillW) / 2;
     const resized = lastSegWRef.current > 0 && Math.abs(lastSegWRef.current - segW) > 1;
@@ -172,8 +195,8 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
       indicatorX.value = target;
       return;
     }
-    indicatorX.value = withSpring(target, { damping: 18, stiffness: 260, mass: 0.72 });
-  }, [draggingIndex, indicatorX, pillW, reduced, segW, state.index]);
+    indicatorX.value = withSpring(target, profile.springLight);
+  }, [draggingIndex, indicatorX, pillW, profile.springLight, reduced, segW, state.index]);
 
   const commitIndex = (targetIdx: number) => {
     const { routes, emitter: em, navigateToTab: navFn, navigation: nav } = navRef.current;
@@ -182,7 +205,7 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
     const isSame = targetIdx === layoutRef.current.activeIndex;
     const event = em?.emit?.({ type: 'tabPress', target: route.key, canPreventDefault: true });
     if (isSame || event?.defaultPrevented) return;
-    void Haptics.selectionAsync().catch(() => {});
+    triggerHaptic('selection');
     if (typeof navFn === 'function') navFn(route.key);
     else nav?.navigate(route.name);
   };
@@ -224,7 +247,7 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
           if (!dragStartRef.current.didDrag && Math.abs(gestureState.dx) > 6) {
             dragStartRef.current.didDrag = true;
             setDraggingIndex(dragStartRef.current.lastHover);
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            triggerHaptic('light');
             if (!red) {
               pillScale.value = withSpring(1.13, { damping: 15, stiffness: 280, mass: 0.6 });
             }
@@ -248,11 +271,11 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
           if (hoverIdx !== dragStartRef.current.lastHover) {
             dragStartRef.current.lastHover = hoverIdx;
             setDraggingIndex(hoverIdx);
-            void Haptics.selectionAsync().catch(() => {});
+            triggerHaptic('selection');
           }
         },
         onPanResponderRelease: (_evt, gestureState) => {
-          const { segW: sw, pillW: pw, count: cnt, reduced: red } = layoutRef.current;
+          const { segW: sw, pillW: pw, count: cnt, reduced: red, profile: prof } = layoutRef.current;
           if (sw <= 0) return;
 
           let targetIdx: number;
@@ -265,6 +288,12 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
           }
 
           const snapX = targetIdx * sw + (sw - pw) / 2;
+          pendingTargetRef.current = targetIdx;
+          if (pendingTimerRef.current) clearTimeout(pendingTimerRef.current);
+          pendingTimerRef.current = setTimeout(() => {
+            pendingTargetRef.current = null;
+            pendingTimerRef.current = null;
+          }, 260);
           setDraggingIndex(null);
 
           if (red) {
@@ -273,16 +302,16 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
             pillStretch.value = 0;
             dragGlow.value = 0;
           } else {
-            indicatorX.value = withSpring(snapX, { damping: 18, stiffness: 280, mass: 0.72 });
-            pillScale.value = withSpring(1, { damping: 16, stiffness: 260, mass: 0.7 });
-            pillStretch.value = withSpring(0, { damping: 18, stiffness: 280 });
-            dragGlow.value = withTiming(0, { duration: 180 });
+            indicatorX.value = withSpring(snapX, prof.springLight);
+            pillScale.value = withSpring(1, prof.springNormal);
+            pillStretch.value = withSpring(0, prof.springLight);
+            dragGlow.value = withTiming(0, { duration: Math.round(180 * prof.durationScale) });
           }
 
           commitIndex(targetIdx);
         },
         onPanResponderTerminate: () => {
-          const { segW: sw, pillW: pw, activeIndex, reduced: red } = layoutRef.current;
+          const { segW: sw, pillW: pw, activeIndex, reduced: red, profile: prof } = layoutRef.current;
           setDraggingIndex(null);
           if (sw <= 0) return;
           const snapX = activeIndex * sw + (sw - pw) / 2;
@@ -292,10 +321,10 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
             pillStretch.value = 0;
             dragGlow.value = 0;
           } else {
-            indicatorX.value = withSpring(snapX, SPRING.light);
-            pillScale.value = withSpring(1, SPRING.light);
-            pillStretch.value = withSpring(0, SPRING.light);
-            dragGlow.value = withTiming(0, { duration: 180 });
+            indicatorX.value = withSpring(snapX, prof.springLight);
+            pillScale.value = withSpring(1, prof.springLight);
+            pillStretch.value = withSpring(0, prof.springLight);
+            dragGlow.value = withTiming(0, { duration: Math.round(180 * prof.durationScale) });
           }
         },
       }),
@@ -401,7 +430,7 @@ export function TabBar({ state, navigation, emitter, navigateToTab }: any) {
               primary={t.primary}
               inactive={isDark ? t.textSecondary : t.textTertiary}
               pillW={pillW}
-              reduced={reduced}
+              profile={profile}
             />
           </View>
         );

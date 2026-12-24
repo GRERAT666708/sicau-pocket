@@ -46,13 +46,13 @@ const light: Theme = {
   surfaceAlt: '#EBF1EE',
   text: '#14221D',
   textSecondary: '#465A53',
-  textTertiary: '#647972',
+  textTertiary: '#52665F',
   border: '#DDE7E2',
   primary: '#267A60',
   primaryDark: '#1C5E4A',
   primarySoft: '#E2F0EB',
   onPrimary: '#FFFFFF',
-  accent: '#B66A1E',
+  accent: '#965414',
   accentSoft: '#FBEDDC',
   danger: '#B8362D',
   dangerSoft: '#FCECEB',
@@ -121,15 +121,18 @@ export const spacing = {
   xxl: 32,
 };
 
-/** 课程色板：浅色底 + 深色前景；深色模式下采用高明度差莫兰迪色块与清晰亮色前景 */
+/** 课程色板（10 色）：浅色底 + 深色前景；深色模式下采用高明度差莫兰迪色块与清晰亮色前景（避开考试红） */
 export const coursePalette: { bg: string; fg: string; darkBg: string; darkFg: string }[] = [
-  { bg: '#DCEEE7', fg: '#1F634D', darkBg: '#1E4639', darkFg: '#B4F2DC' },
-  { bg: '#FBE7D3', fg: '#82460F', darkBg: '#473119', darkFg: '#FFD6A6' },
-  { bg: '#E4E3F7', fg: '#3A3592', darkBg: '#312D58', darkFg: '#D6D3FF' },
-  { bg: '#FADDE3', fg: '#912941', darkBg: '#4A2330', darkFg: '#FFC0CF' },
-  { bg: '#D9EEF4', fg: '#135468', darkBg: '#1A3E4C', darkFg: '#B2EAF9' },
-  { bg: '#F3ECD3', fg: '#645112', darkBg: '#42391C', darkFg: '#F6E7AB' },
-  { bg: '#E2EFD8', fg: '#365B13', darkBg: '#2E4420', darkFg: '#D2F2B6' },
+  { bg: '#DCEEE7', fg: '#1F634D', darkBg: '#1E4639', darkFg: '#B4F2DC' }, // 0 青玉绿
+  { bg: '#FBE7D3', fg: '#82460F', darkBg: '#473119', darkFg: '#FFD6A6' }, // 1 暖杏橙
+  { bg: '#E4E3F7', fg: '#3A3592', darkBg: '#312D58', darkFg: '#D6D3FF' }, // 2 薰衣紫
+  { bg: '#FADDE3', fg: '#912941', darkBg: '#4A2330', darkFg: '#FFC0CF' }, // 3 莓果粉
+  { bg: '#D9EEF4', fg: '#135468', darkBg: '#1A3E4C', darkFg: '#B2EAF9' }, // 4 晴空蓝
+  { bg: '#F3ECD3', fg: '#645112', darkBg: '#42391C', darkFg: '#F6E7AB' }, // 5 麦芽黄
+  { bg: '#E2EFD8', fg: '#365B13', darkBg: '#2E4420', darkFg: '#D2F2B6' }, // 6 橄榄青
+  { bg: '#EFE0F2', fg: '#6A2D78', darkBg: '#402648', darkFg: '#EAC6F5' }, // 7 梅子紫
+  { bg: '#D7F0EC', fg: '#0E5B52', darkBg: '#17423E', darkFg: '#A8EFE6' }, // 8 海沫青
+  { bg: '#DCE7FA', fg: '#1F4788', darkBg: '#203556', darkFg: '#BDD6FF' }, // 9 雾蓝
 ];
 
 export function courseColors(index: number, scheme: ColorScheme) {

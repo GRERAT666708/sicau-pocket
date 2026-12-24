@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Image, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Platform, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBackground } from '@/components/AppBackground';
 import { PressScale, Reveal } from '@/components/motion';
@@ -40,19 +40,39 @@ export default function AboutScreen() {
     setDownloading(true);
     setProgress(0);
     setNotice(null);
-    const res = await downloadApk(url, (v) => setProgress(v), undefined, update.manifest?.md5);
-    setDownloading(false);
-    setProgress(null);
-    if (!res.ok) {
-      if (res.reason === 'checksum') {
-        setNotice('安装包校验没通过（可能下载不完整），已改用浏览器下载。');
+    try {
+      const res = await downloadApk(url, (v) => setProgress(v), undefined, update.manifest?.md5);
+      if (!res.ok) {
+        if (res.reason === 'checksum') {
+          setNotice('安装包校验没通过（可能下载不完整），已改用浏览器下载。');
+        }
+        void Linking.openURL(url).catch(() => {});
+        return;
       }
+      const ok = await installApk(res.uri);
+      if (!ok) void Linking.openURL(url).catch(() => {});
+    } catch {
+      setNotice('下载失败，已改用浏览器打开。');
       void Linking.openURL(url).catch(() => {});
-      return;
+    } finally {
+      setDownloading(false);
+      setProgress(null);
     }
-    const ok = await installApk(res.uri);
-    if (!ok) void Linking.openURL(url).catch(() => {});
   }, [downloading, update.manifest]);
+  const shareApp = useCallback(async () => {
+    const message = [
+      '推荐一个零广告、本地优先的川农课表助手「泥龙课表」：',
+      'iPhone / iPad / Android 同源，支持统一认证同步课表/考试/成绩、大号桌面小组件与番茄钟。',
+      'Android & 官网：https://sicau-pocket.com/download.html',
+      'iPhone / iPad 内测（TestFlight）：https://testflight.apple.com/join/7mSpTb1f',
+    ].join('\n');
+    try {
+      await Share.share({ message });
+    } catch {
+      /* 用户取消或系统不支持时不打扰 */
+    }
+  }, []);
+
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -88,7 +108,7 @@ export default function AboutScreen() {
         <Reveal index={0}>
           <View style={{ alignItems: 'center', paddingVertical: spacing.lg }}>
             <Image
-              source={require('../assets/images/icon.png')}
+              source={require('../assets/images/icon-ui.png')}
               style={{ width: 84, height: 84, borderRadius: 20 }}
               resizeMode="cover"
             />
@@ -213,6 +233,18 @@ export default function AboutScreen() {
               title="版本更新记录"
               subtitle={`查看 v${APP_VERSION} 及历史版本变化`}
               onPress={() => router.push('/changelog' as never)}
+            />
+          </Card>
+        </View>
+
+        <View style={{ marginTop: spacing.xl }}>
+          <SectionTitle title="推荐" />
+          <Card style={{ paddingVertical: 2, paddingHorizontal: 16 }}>
+            <ListRow
+              icon="share-social-outline"
+              title="分享给同学"
+              subtitle="一键发送官网下载页与 iOS / iPad TestFlight 内测链接"
+              onPress={() => void shareApp()}
             />
           </Card>
         </View>

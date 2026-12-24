@@ -1,16 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Reveal } from '@/components/motion';
 import { SyncProgressCard } from '@/components/SyncProgressCard';
 import { Badge, Card, GhostButton, PrimaryButton, SectionTitle } from '@/components/UIKit';
 import { radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { useSicauAuthUser } from '@/lib/authHooks';
+import { triggerHaptic } from '@/lib/haptics';
 import { DEFAULT_TERM_START_DATES } from '@/lib/date';
 import { annotateExamTerms, clearExams, saveExams, useExams, type ExamItem } from '@/lib/exams';
 import { sicauAcademic, type QueryProgress } from '@/lib/sicauAcademic';
+import { actions } from '@/lib/store';
 
 type TypeFilter = 'all' | 'primary' | 'makeup';
 
@@ -77,6 +80,7 @@ export default function ExamsScreen() {
       router.push('/auth-login' as never);
       return;
     }
+    if (syncing) return;
     setSyncing(true);
     setError(null);
     setProgress({ steps: ['验证教务登录状态', '获取正考安排', '获取缓补考安排', '检查并合并考试数据'], activeIndex: 0 });
@@ -87,6 +91,11 @@ export default function ExamsScreen() {
         onProgress: setProgress,
       });
       await saveExams(res.items, res.fetchedAt);
+      actions.backfillProfile({
+        name: res.detectedName ?? authUser.displayName,
+        major: res.detectedMajor,
+      });
+      triggerHaptic('success');
     } catch (err) {
       setError(err instanceof Error ? err.message : '考试安排同步失败');
     } finally {
@@ -124,6 +133,16 @@ export default function ExamsScreen() {
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: 6, paddingBottom: 60, gap: spacing.md }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          authUser ? (
+            <RefreshControl
+              refreshing={syncing}
+              onRefresh={() => void handleSync()}
+              tintColor={t.primary}
+              colors={[t.primary]}
+            />
+          ) : undefined
+        }
       >
         {syncing && progress ? <SyncProgressCard progress={progress} title="正在同步考试安排" /> : null}
 
@@ -132,22 +151,24 @@ export default function ExamsScreen() {
             <Text style={{ fontSize: 12.5, color: t.danger, lineHeight: 19 }}>
               {items.length > 0 ? `刷新失败（已保留上次数据）：${error}` : error}
             </Text>
-            <GhostButton label="重新获取" icon="refresh-outline" onPress={() => void handleSync()} />
+            <GhostButton label="重新获取" icon="refresh-outline" onPress={() => void handleSync()} disabled={syncing} />
           </Card>
         ) : null}
 
         {items.length === 0 && !syncing ? (
-          <Card style={{ backgroundColor: t.primarySoft, borderColor: 'transparent', gap: 10 }}>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: t.primary }}>同步正考与缓补考安排</Text>
-            <Text style={{ fontSize: 12.5, color: t.text, lineHeight: 20 }}>
-              通过川农统一认证直连教务网，一次性拉取正考与缓补考列表。两路全部确认成功才会更新缓存，避免漏看任何一场考试。
-            </Text>
-            <PrimaryButton
-              label={authUser ? '立即同步考试安排' : '先登录川农统一认证'}
-              icon={authUser ? 'sync-outline' : 'log-in-outline'}
-              onPress={() => void handleSync()}
-            />
-          </Card>
+          <Reveal>
+            <Card style={{ backgroundColor: t.primarySoft, borderColor: 'transparent', gap: 10 }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: t.primary }}>同步正考与缓补考安排</Text>
+              <Text style={{ fontSize: 12.5, color: t.text, lineHeight: 20 }}>
+                通过川农统一认证直连教务网，一次性拉取正考与缓补考列表。两路全部确认成功才会更新缓存，避免漏看任何一场考试。
+              </Text>
+              <PrimaryButton
+                label={authUser ? '立即同步考试安排' : '先登录川农统一认证'}
+                icon={authUser ? 'sync-outline' : 'log-in-outline'}
+                onPress={() => void handleSync()}
+              />
+            </Card>
+          </Reveal>
         ) : null}
 
         {items.length > 0 ? (
@@ -236,6 +257,7 @@ export default function ExamsScreen() {
                     <View style={{ flex: 1 }}>
                       <PrimaryButton
                         label="清空"
+                        tone="danger"
                         onPress={() => {
                           void clearExams();
                           setConfirmClear(false);

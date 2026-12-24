@@ -582,7 +582,9 @@ export function parseTimetableText(text: string): ParsedCourse[] {
   for (const line of lines) {
     const dayMatch = line.match(/(?:星期|周)([一二三四五六日天])/);
     if (!dayMatch) continue;
-    const day = '一二三四五六日天'.indexOf(dayMatch[1]) + 1;
+    const rawDayIdx = '一二三四五六日天'.indexOf(dayMatch[1]);
+    if (rawDayIdx < 0) continue;
+    const day = rawDayIdx === 7 ? 7 : rawDayIdx + 1;
     const periodMatch = line.match(/第?\s*(\d{1,2})\s*[-–~至]\s*(\d{1,2})\s*节/);
     const start = periodMatch ? Number(periodMatch[1]) : 1;
     const end = periodMatch ? Number(periodMatch[2]) : start;

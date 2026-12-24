@@ -28,7 +28,7 @@ function xiaoliRange(termStart: string): string {
   return `${startYear}-${startYear + 1}`;
 }
 
-const XIAOLI_LOCAL = require('../assets/images/xiaoli-2026-2027.png');
+const XIAOLI_LOCAL = require('../assets/images/xiaoli-2026-2027.jpg');
 const XIAOLI_ASPECT = 1275 / 899;
 
 /**

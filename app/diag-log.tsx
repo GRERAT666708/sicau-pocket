@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, GhostButton } from '@/components/UIKit';
 import { radius, spacing } from '@/constants/theme';
@@ -124,64 +124,83 @@ export default function DiagLogScreen() {
         {notice ? <Text style={{ fontSize: 11.5, color: t.textSecondary }}>{notice}</Text> : null}
       </View>
 
-      <ScrollView
-        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: 6, paddingBottom: 60, gap: 8 }}
+      <FlatList
+        data={filtered}
+        keyExtractor={(entry) => String(entry.id)}
+        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: 6, paddingBottom: 60 }}
         showsVerticalScrollIndicator={false}
-      >
-        {lastCrash ? (
-          <Card style={{ backgroundColor: t.dangerSoft, borderColor: 'transparent', gap: 8 }}>
-            <Text style={{ fontSize: 12.5, fontWeight: '700', color: t.danger }}>检测到上次未捕获异常（脱敏）</Text>
-            <Text selectable numberOfLines={8} style={{ fontSize: 11, color: t.text, lineHeight: 16 }}>
-              {lastCrash}
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <GhostButton
-                  label="分享崩溃报告"
-                  icon="share-outline"
-                  onPress={() => void Share.share({ message: lastCrash }).catch(() => {})}
-                />
+        initialNumToRender={20}
+        maxToRenderPerBatch={20}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        ListHeaderComponent={
+          lastCrash ? (
+            <Card style={{ backgroundColor: t.dangerSoft, borderColor: 'transparent', gap: 8, marginBottom: 10 }}>
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: t.danger }}>检测到上次未捕获异常（脱敏）</Text>
+              <Text selectable numberOfLines={8} style={{ fontSize: 11, color: t.text, lineHeight: 16 }}>
+                {lastCrash}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <GhostButton
+                    label="分享崩溃报告"
+                    icon="share-outline"
+                    onPress={() => void Share.share({ message: lastCrash }).catch(() => {})}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <GhostButton
+                    label="清除记录"
+                    icon="trash-outline"
+                    onPress={() => {
+                      void AsyncStorage.removeItem(LAST_CRASH_KEY).catch(() => {});
+                      setLastCrash(null);
+                      setNotice('已清除上次崩溃记录');
+                    }}
+                  />
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <GhostButton
-                  label="清除记录"
-                  icon="trash-outline"
-                  onPress={() => {
-                    void AsyncStorage.removeItem(LAST_CRASH_KEY).catch(() => {});
-                    setLastCrash(null);
-                    setNotice('已清除上次崩溃记录');
-                  }}
-                />
-              </View>
-            </View>
-          </Card>
-        ) : null}
-        {filtered.length === 0 ? (
+            </Card>
+          ) : undefined
+        }
+        ListEmptyComponent={
           <Card>
             <Text style={{ fontSize: 12.5, color: t.textSecondary }}>暂无日志记录</Text>
           </Card>
-        ) : (
-          filtered.map((entry) => {
-            const time = new Date(entry.at).toLocaleTimeString('zh-CN', { hour12: false });
-            let msg = entry.message;
-            if (entry.sensitive) {
-              for (const k of Object.keys(entry.sensitive)) {
-                msg = msg.replaceAll(`{${k}}`, '<redacted>');
-              }
+        }
+        renderItem={({ item: entry, index }) => {
+          const time = new Date(entry.at).toLocaleTimeString('zh-CN', { hour12: false });
+          let msg = entry.message;
+          if (entry.sensitive) {
+            for (const k of Object.keys(entry.sensitive)) {
+              msg = msg.replaceAll(`{${k}}`, '<redacted>');
             }
-            const levelColor =
-              entry.level === 'error' ? t.danger : entry.level === 'notice' ? t.accent : t.primary;
-            return (
-              <Card key={entry.id} style={{ paddingVertical: 10, paddingHorizontal: 12, gap: 3 }}>
-                <Text style={{ fontSize: 10.5, fontWeight: '600', color: levelColor }}>
-                  {`${time} · ${entry.level.toUpperCase()} · ${entry.category}`}
-                </Text>
-                <Text style={{ fontSize: 12, color: t.text, lineHeight: 18 }}>{msg}</Text>
-              </Card>
-            );
-          })
-        )}
-      </ScrollView>
+          }
+          const levelColor =
+            entry.level === 'error' ? t.danger : entry.level === 'notice' ? t.accent : t.primary;
+          return (
+            <View
+              style={{
+                paddingVertical: 10,
+                paddingHorizontal: 12,
+                backgroundColor: t.surface,
+                borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                borderTopColor: t.border,
+                borderTopLeftRadius: index === 0 ? radius.md : 0,
+                borderTopRightRadius: index === 0 ? radius.md : 0,
+                borderBottomLeftRadius: index === filtered.length - 1 ? radius.md : 0,
+                borderBottomRightRadius: index === filtered.length - 1 ? radius.md : 0,
+                gap: 3,
+              }}
+            >
+              <Text style={{ fontSize: 10.5, fontWeight: '600', color: levelColor }}>
+                {`${time} · ${entry.level.toUpperCase()} · ${entry.category}`}
+              </Text>
+              <Text style={{ fontSize: 12, color: t.text, lineHeight: 18 }}>{msg}</Text>
+            </View>
+          );
+        }}
+      />
       </View>
     </View>
   );

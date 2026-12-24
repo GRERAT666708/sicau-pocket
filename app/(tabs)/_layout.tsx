@@ -1,15 +1,18 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
+import { useMotionProfile } from '@/components/motion';
 import { TabBar } from '@/components/TabBar';
 import { useTheme } from '@/hooks/useTheme';
 
 export default function TabsLayout() {
   const t = useTheme();
+  const profile = useMotionProfile();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: t.bg },
+        animation: profile.disabled ? 'none' : 'fade',
       }}
       tabBar={(props) => <TabBar {...props} />}
     >

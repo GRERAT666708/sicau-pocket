@@ -174,6 +174,8 @@ export default function WebImportScreen() {
   const mountedRef = useRef(true);
   /** WebView 能不能在网页历史里后退（安卓返回键优先走网页历史） */
   const canGoBackRef = useRef(false);
+  const grabTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cookiesByHostRef = useRef<Record<string, string>>({});
 
   /** 页面卸载后再碰 WebView 会抛错，所有注入都走这里 */
   const inject = useCallback((js: string) => {
@@ -198,6 +200,7 @@ export default function WebImportScreen() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (grabTimerRef.current) clearTimeout(grabTimerRef.current);
     };
   }, []);
 
@@ -316,13 +319,14 @@ try {
       setPageUrl(nextUrl);
       setLooksLikeTimetable(Boolean(payload.looksLikeTimetable));
       if (__DEV__) {
-        console.log('[sicau] probe', nextUrl, 'loggedIn=', payload.loggedIn, 'cookies=', payload.cookies);
+        console.log('[sicau] probe', nextUrl, 'loggedIn=', payload.loggedIn, 'hasCookies=', Boolean(payload.cookies));
       }
       const isLoggedIn = Boolean(payload.loggedIn);
       setLoggedIn(isLoggedIn);
       const host = hostOf(nextUrl);
-      const cookiesByHost = { ...(session.cookiesByHost ?? {}) };
+      const cookiesByHost = { ...cookiesByHostRef.current, ...(session.cookiesByHost ?? {}) };
       if (host && payload.cookies) cookiesByHost[host] = payload.cookies;
+      cookiesByHostRef.current = cookiesByHost;
       const isVpnProxyUrl = nextUrl.includes('webvpn.sicau.edu.cn/https/');
       const patch: WebSession = {
         loggedIn: isLoggedIn,
@@ -363,14 +367,11 @@ try {
         }
       }
       const personName = detectPersonName(payload.html ?? '');
-      if (personName) actions.updateSettings({ userName: personName });
       const majorName = detectMajor(payload.html ?? '');
+      if (personName || majorName) {
+        actions.backfillProfile({ name: personName, major: majorName });
+      }
       if (majorName) {
-        const campusOfIt = campusOfMajor(majorName);
-        actions.updateSettings({
-          major: majorName,
-          ...(campusOfIt ? { campus: campusOfIt, campusSource: 'major' as const } : {}),
-        });
         setMajorHint(majorName);
       }
       const result = importFromHtml(payload.html ?? '');
@@ -407,8 +408,6 @@ try {
       setMessage(payload.message ?? '读取页面失败');
     }
   }
-
-  const grabTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function grab() {
     setGrabbing(true);
@@ -516,48 +515,50 @@ try {
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       {header}
 
-      <View style={{ flex: 1, backgroundColor: '#fff' }}>
-        <Browser
-          key={browserKey}
-          ref={webRef}
-          source={{ uri: startUrl }}
-          onLoadStart={() => {
-            setLoading(true);
-            setHttpError(null);
-          }}
-          onLoadEnd={() => {
-            setLoading(false);
-            inject(PROBE_JS);
-          }}
-          onMessage={(event: { nativeEvent: { data: string } }) => handleMessage(event.nativeEvent.data)}
-          onNavigationStateChange={(nav: { canGoBack?: boolean }) => {
-            canGoBackRef.current = Boolean(nav.canGoBack);
-          }}
-          onError={(event: { nativeEvent: { description?: string } }) => {
-            setLoading(false);
-            setMessage(event.nativeEvent?.description ?? '网页打不开，检查一下网络');
-          }}
-          onHttpError={(event: { nativeEvent: { statusCode?: number } }) => {
-            setLoading(false);
-            const code = event.nativeEvent?.statusCode ?? 0;
-            if (!code || code >= 400) {
-              setHttpError(`HTTP ${code || '错误'}`);
-              setMessage('这页打不开，多半是 VPN 会话过期了，点下面「回到 VPN 首页」重新进一次');
-            }
-          }}
-          injectedJavaScriptBeforeContentLoaded={injectedBeforeLoad}
-          startInLoadingState
-          cacheEnabled
-          domStorageEnabled
-          javaScriptEnabled
-          sharedCookiesEnabled
-          thirdPartyCookiesEnabled
-          /* 门户里的 target=_blank 链接必须在同一个 WebView 里打开 */
-          setSupportMultipleWindows={false}
-          incognito={false}
-          style={{ flex: 1 }}
-        />
-        {loading ? (
+      <View style={{ flex: 1, backgroundColor: t.surface }}>
+        {sessionReady ? (
+          <Browser
+            key={browserKey}
+            ref={webRef}
+            source={{ uri: startUrl }}
+            onLoadStart={() => {
+              setLoading(true);
+              setHttpError(null);
+            }}
+            onLoadEnd={() => {
+              setLoading(false);
+              inject(PROBE_JS);
+            }}
+            onMessage={(event: { nativeEvent: { data: string } }) => handleMessage(event.nativeEvent.data)}
+            onNavigationStateChange={(nav: { canGoBack?: boolean }) => {
+              canGoBackRef.current = Boolean(nav.canGoBack);
+            }}
+            onError={(event: { nativeEvent: { description?: string } }) => {
+              setLoading(false);
+              setMessage(event.nativeEvent?.description ?? '网页打不开，检查一下网络');
+            }}
+            onHttpError={(event: { nativeEvent: { statusCode?: number } }) => {
+              setLoading(false);
+              const code = event.nativeEvent?.statusCode ?? 0;
+              if (!code || code >= 400) {
+                setHttpError(`HTTP ${code || '错误'}`);
+                setMessage('这页打不开，多半是 VPN 会话过期了，点下面「回到 VPN 首页」重新进一次');
+              }
+            }}
+            injectedJavaScriptBeforeContentLoaded={injectedBeforeLoad}
+            startInLoadingState
+            cacheEnabled
+            domStorageEnabled
+            javaScriptEnabled
+            sharedCookiesEnabled
+            thirdPartyCookiesEnabled
+            /* 门户里的 target=_blank 链接必须在同一个 WebView 里打开 */
+            setSupportMultipleWindows={false}
+            incognito={false}
+            style={{ flex: 1 }}
+          />
+        ) : null}
+        {loading || !sessionReady ? (
           <View
             style={{
               position: 'absolute',
@@ -567,7 +568,7 @@ try {
               bottom: 0,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'rgba(255,255,255,0.85)',
+              backgroundColor: t.scheme === 'dark' ? 'rgba(11,18,16,0.86)' : 'rgba(243,247,245,0.86)',
               gap: 10,
             }}
           >

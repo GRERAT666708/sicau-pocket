@@ -54,6 +54,13 @@ if (notesIdx >= 0 && args[notesIdx + 1]) {
   }
 }
 
+const rawMin = minIdx >= 0 ? Number(args[minIdx + 1]) : 1;
+if (!Number.isInteger(rawMin) || rawMin < 1) {
+  console.error('ERROR: --min 必须是正整数');
+  process.exit(1);
+}
+const shanghaiToday = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 const manifest = {
   version,
   versionCode,
@@ -62,8 +69,8 @@ const manifest = {
   size,
   sha256,
   md5,
-  releasedAt: new Date().toISOString().slice(0, 10),
-  minimumVersionCode: minIdx >= 0 ? Number(args[minIdx + 1]) : 1,
+  releasedAt: shanghaiToday,
+  minimumVersionCode: rawMin,
   notes,
 };
 

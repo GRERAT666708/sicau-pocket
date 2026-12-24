@@ -3,11 +3,12 @@ import * as FileSystem from 'expo-file-system/legacy';
 
 import { reloadWidgets, widgetGroupPath, writeGroupWidgetJson } from '@/modules/widget-bridge';
 
-import { dayIndex, fmtHM, nowMinutes, shanghaiDateParts, weekdayCN } from '@/lib/date';
+import { fmtHM, shanghaiDateParts, shanghaiNowMinutes, WEEKDAY_FULL } from '@/lib/date';
 import { coursePalette } from '@/constants/theme';
 import { formatExamUrgency, getExams, getUpcomingExams, parseExamWindow, subscribeExams } from '@/lib/exams';
 import { periodEnd, periodStart } from '@/lib/periods';
 import { statusNow } from '@/lib/schedule';
+import { buildCourseColorMap } from '@/lib/scheduleVisual';
 import { currentWeek, getState, subscribe, todayCourses } from '@/lib/store';
 
 /**
@@ -106,12 +107,13 @@ export function buildWidgetPayload(now = new Date()): WidgetPayload {
   const state = getState();
   const week = currentWeek(state.settings, now);
   const shanghai = shanghaiDateParts(now);
-  const day = weekdayCN(now);
-  const entries = todayCourses(state.courses, dayIndex(now), week);
-  const nowMin = nowMinutes(now);
+  const day = WEEKDAY_FULL[shanghai.weekday - 1];
+  const entries = todayCourses(state.courses, shanghai.weekday, week);
+  const nowMin = shanghaiNowMinutes(now);
 
-  const colorOf = (course: { colorIndex: number }) =>
-    coursePalette[Math.abs(course.colorIndex) % coursePalette.length].fg;
+  const colorMap = buildCourseColorMap(state.courses, coursePalette.length);
+  const colorOf = (course: { id: string; colorIndex: number }) =>
+    coursePalette[Math.abs(colorMap.get(course.id) ?? course.colorIndex) % coursePalette.length].fg;
 
   const courseItems: { startMin: number; endMin: number; item: WidgetCourse }[] = entries.map((e) => ({
     startMin: periodStart(e.slot.start),
@@ -229,38 +231,45 @@ export function buildWidgetPayload(now = new Date()): WidgetPayload {
     done,
     doneText: done ? (hasTodayExam ? '今日考试与课程已结束' : '今日课程已经上完了') : undefined,
     emptyText,
-    updatedAt: `${pad2(now.getHours())}:${pad2(now.getMinutes())}`,
+    updatedAt: fmtHM(nowMin),
   };
 }
 
 let lastWritten = '';
+let writeChain: Promise<void> = Promise.resolve();
 
-/** 把当前课表与考试写进小组件数据文件；内容没变就不写盘 */
-export async function syncWidget(force = false): Promise<void> {
-  try {
-    if (!FileSystem.documentDirectory) return;
-    const text = JSON.stringify(buildWidgetPayload());
-    if (!force && text === lastWritten) return;
-    await FileSystem.writeAsStringAsync(FILE, text);
-    // iOS 小组件读的是 App Group 容器：优先走原生写（expo-file-system 写不进共享容器）
-    if (await writeGroupWidgetJson(text)) {
-      reloadWidgets();
-    } else {
-      const groupFile = iosGroupFile();
-      if (groupFile) {
-        try {
-          await FileSystem.writeAsStringAsync(`file://${groupFile}`, text);
+/** 把当前课表与考试写进小组件数据文件；内容没变就不写盘（串行写入防竞态） */
+export function syncWidget(force = false): Promise<void> {
+  const task = writeChain
+    .catch(() => {})
+    .then(async () => {
+      try {
+        if (!FileSystem.documentDirectory) return;
+        const text = JSON.stringify(buildWidgetPayload());
+        if (!force && text === lastWritten) return;
+        await FileSystem.writeAsStringAsync(FILE, text);
+        // iOS 小组件读的是 App Group 容器：优先走原生写（expo-file-system 写不进共享容器）
+        if (await writeGroupWidgetJson(text)) {
           reloadWidgets();
-        } catch (e) {
-          if (__DEV__) console.warn('[sicau] group widget write failed', e);
+        } else {
+          const groupFile = iosGroupFile();
+          if (groupFile) {
+            try {
+              await FileSystem.writeAsStringAsync(`file://${groupFile}`, text);
+              reloadWidgets();
+            } catch (e) {
+              if (__DEV__) console.warn('[sicau] group widget write failed', e);
+            }
+          }
         }
+        lastWritten = text;
+      } catch (e) {
+        // 小组件是附加功能，写失败不影响主流程
+        if (__DEV__) console.warn('[sicau] syncWidget failed', e);
       }
-    }
-    lastWritten = text;
-  } catch (e) {
-    // 小组件是附加功能，写失败不影响主流程
-    if (__DEV__) console.warn('[sicau] syncWidget failed', e);
-  }
+    });
+  writeChain = task;
+  return task;
 }
 
 /** 订阅 store 与 exams，课表/考试/设置一变就（防抖 800ms）刷新一次小组件数据 */
@@ -276,7 +285,7 @@ export function startWidgetSync(): () => void {
   const unsubscribeStore = subscribe(schedule);
   const unsubscribeExams = subscribeExams(schedule);
   const appStateSub = AppState.addEventListener('change', (next) => {
-    if (next === 'active') void syncWidget(true);
+    if (next === 'active') void syncWidget(false);
   });
   return () => {
     if (timer) clearTimeout(timer);

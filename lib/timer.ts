@@ -1,19 +1,6 @@
-type HapticsModule = typeof import('expo-haptics');
-
-/**
- * 震动反馈是锦上添花：原生模块在某些构建里被裁掉了（R8/autolinking），
- * 这里统一 try/catch，缺模块时静默跳过，不影响计时。
- */
-function haptics(): HapticsModule | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    return require('expo-haptics') as HapticsModule;
-  } catch {
-    return null;
-  }
-}
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
+import { triggerHaptic } from './haptics';
 import { actions, uid } from './store';
 
 export type TimerPhase = 'idle' | 'running' | 'paused';
@@ -51,6 +38,35 @@ let timer: TimerState = {
 
 const listeners = new Set<() => void>();
 let interval: ReturnType<typeof setInterval> | null = null;
+let appStateActive = true;
+let appStateBound = false;
+
+function bindAppState() {
+  if (appStateBound) return;
+  appStateBound = true;
+  try {
+    appStateActive = AppState.currentState ? AppState.currentState === 'active' : true;
+    AppState.addEventListener('change', (next) => {
+      const active = next === 'active';
+      appStateActive = active;
+      if (!active) {
+        stopTick();
+        return;
+      }
+      if (timer.phase === 'running') {
+        const total = timer.durationMin * 60;
+        if (elapsedOf(timer) >= total) {
+          complete();
+          return;
+        }
+        bump();
+        ensureTick();
+      }
+    });
+  } catch {
+    /* 非 RN 测试环境忽略 */
+  }
+}
 
 function emit() {
   for (const l of listeners) l();
@@ -80,7 +96,8 @@ function elapsedOf(s: TimerState): number {
 }
 
 function ensureTick() {
-  if (interval) return;
+  bindAppState();
+  if (interval || !appStateActive) return;
   interval = setInterval(() => {
     const total = timer.durationMin * 60;
     if (elapsedOf(timer) >= total) {
@@ -88,7 +105,7 @@ function ensureTick() {
       return;
     }
     bump();
-  }, 500);
+  }, 1000);
 }
 
 function stopTick() {
@@ -132,8 +149,7 @@ function complete() {
     });
   }
   if (Platform.OS !== 'web') {
-    const h = haptics();
-    if (h) void h.notificationAsync(h.NotificationFeedbackType.Success).catch(() => {});
+    triggerHaptic('success');
   }
   reset(completedInfo);
 }
@@ -152,8 +168,7 @@ export const timerActions = {
     ensureTick();
     bump();
     if (Platform.OS !== 'web') {
-      const h = haptics();
-      if (h) void h.impactAsync(h.ImpactFeedbackStyle.Light).catch(() => {});
+      triggerHaptic('light');
     }
   },
   startBreak(minutes = 5) {
@@ -169,8 +184,7 @@ export const timerActions = {
     ensureTick();
     bump();
     if (Platform.OS !== 'web') {
-      const h = haptics();
-      if (h) void h.impactAsync(h.ImpactFeedbackStyle.Light).catch(() => {});
+      triggerHaptic('light');
     }
   },
   dismissCompleted() {

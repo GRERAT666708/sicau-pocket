@@ -56,7 +56,12 @@ pkg.expo.version = after;
 pkg.expo.android.versionCode = afterCode;
 // iOS 的 buildNumber 每次上传 TestFlight 都得比上一版大（同一 version 下也要求递增），
 // 以前是手动改，忘了就会在 altool 上传时被拒。
-const iosBuild = Number(pkg.expo.ios?.buildNumber ?? 0);
+const rawIosBuild = Number(pkg.expo.ios?.buildNumber ?? 0);
+if (!Number.isInteger(rawIosBuild) || rawIosBuild < 0) {
+  console.error(`✗ app.json 里 expo.ios.buildNumber 不是有效非负整数：${String(pkg.expo.ios?.buildNumber)}`);
+  process.exit(1);
+}
+const iosBuild = rawIosBuild;
 pkg.expo.ios = { ...(pkg.expo.ios ?? {}), buildNumber: String(iosBuild + 1) };
 writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
 
@@ -84,14 +89,28 @@ for (const rel of siteFiles) {
   } catch {
     continue;
   }
-  // 只改「当前版本」的位置：含 <td>v... 或 <td class="ver-col">v... 的历史记录行整行跳过
-  const isHistoryRow = (line) => /<td[^>]*>\s*v\d/.test(line);
-  const nextHtml = html
-    .split('\n')
-    .map((line) => (isHistoryRow(line) ? line : line.split(`v${before}`).join(`v${after}`)))
-    .join('\n');
-  if (nextHtml !== html) {
-    writeFileSync(p, nextHtml);
+  // 整块跳过包含 ver-col 或 <td>v 的历史记录行（兼容多行 <tr>...</tr>）
+  const trHistoryRanges = [];
+  for (const m of html.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)) {
+    if (/<td[^>]*>\s*v\d|class="[^"]*ver-col[^"]*"/.test(m[0])) {
+      trHistoryRanges.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
+    }
+  }
+  const replaceCurrent = (text) =>
+    text
+      .replace(new RegExp(`v${before.replace(/\./g, '\\.')}(?![0-9])`, 'g'), `v${after}`)
+      .replace(/"softwareVersion":\s*"[^"]*"/, `"softwareVersion": "${after}"`)
+      .replace(/(id="verify-version">[^<]*)\(\d+\)/, `$1(${afterCode})`);
+  let cursor = 0;
+  let built = '';
+  for (const [start, end] of trHistoryRanges) {
+    built += replaceCurrent(html.slice(cursor, start));
+    built += html.slice(start, end);
+    cursor = end;
+  }
+  built += replaceCurrent(html.slice(cursor));
+  if (built !== html) {
+    writeFileSync(p, built);
     touched += 1;
   }
 }

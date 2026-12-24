@@ -1,10 +1,10 @@
 import { useColorScheme } from 'react-native';
-import { useAppState } from '@/lib/store';
+import { useThemeSetting } from '@/lib/store';
 import { themes, type Theme } from '@/constants/theme';
 
 export function useTheme(): Theme {
-  const { settings } = useAppState();
+  const theme = useThemeSetting();
   const system = useColorScheme();
-  const scheme = settings.theme === 'system' ? ((system ?? 'light') as 'light' | 'dark') : settings.theme;
+  const scheme = theme === 'system' ? ((system ?? 'light') as 'light' | 'dark') : theme;
   return themes[scheme] ?? themes.light;
 }

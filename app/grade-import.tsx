@@ -214,7 +214,7 @@ export default function GradeImportScreen() {
       </View>
 
       {preview ? (
-        <View style={{ padding: spacing.lg, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border }}>
+        <View style={{ padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border }}>
           <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.text }}>
             解析到 {preview.length} 门课的成绩
           </Text>
@@ -228,7 +228,7 @@ export default function GradeImportScreen() {
           </View>
         </View>
       ) : (
-        <View style={{ padding: spacing.lg, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border }}>
+        <View style={{ padding: spacing.lg, paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border }}>
           {message ? (
             <Text style={{ fontSize: 12, color: t.danger, marginBottom: 8, lineHeight: 18 }}>{message}</Text>
           ) : (

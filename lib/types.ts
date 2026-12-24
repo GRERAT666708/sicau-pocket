@@ -41,8 +41,15 @@ export type FocusSession = {
   completed: boolean;
 };
 
+export type HapticPreset = 'off' | 'soft' | 'standard' | 'crisp';
+export type MotionPreset = 'lively' | 'standard' | 'calm' | 'off';
+
 export type AppSettings = {
   theme: 'system' | 'light' | 'dark';
+  /** 触感反馈预设：关闭 / 轻柔 / 标准 / 清脆（默认 standard） */
+  hapticPreset?: HapticPreset;
+  /** 过渡动效风格预设：灵动 / 标准 / 克制 / 关闭（默认 standard） */
+  motionPreset?: MotionPreset;
   termStart: string; // YYYY-MM-DD，第 1 教学周的周一
   totalWeeks: number;
   termName: string;

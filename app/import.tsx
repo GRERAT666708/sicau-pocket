@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Alert, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppBackground } from '@/components/AppBackground';
 import { PressScale, Reveal } from '@/components/motion';
+import { ScheduleShareModal } from '@/components/ScheduleShareModal';
 import { SyncProgressCard } from '@/components/SyncProgressCard';
 import { Badge, Card, GhostButton, PrimaryButton, SectionTitle } from '@/components/UIKit';
 import { spacing } from '@/constants/theme';
@@ -12,7 +13,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useSicauAuthUser } from '@/lib/authHooks';
 import { inferCurrentTerm } from '@/lib/date';
 import { sicauAcademic, type QueryProgress } from '@/lib/sicauAcademic';
-import { actions, useAppState } from '@/lib/store';
+import { actions, getState, useAppState } from '@/lib/store';
 import { groupParsedSlots, toCourses } from '@/lib/timetable';
 
 const STEPS = [
@@ -31,6 +32,7 @@ export default function ImportScreen() {
   const [progress, setProgress] = useState<QueryProgress | null>(null);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
 
   const handleQuickSync = async () => {
     if (!authUser) {
@@ -53,6 +55,29 @@ export default function ImportScreen() {
       });
       const validSlots = res.slots.filter((s) => !s.booking);
       const courses = toCourses(groupParsedSlots(validSlots), (i) => `sync-${Date.now()}-${i}`);
+      actions.backfillProfile({
+        name: res.detectedName ?? authUser.displayName,
+        major: res.detectedMajor,
+      });
+      const latestCount = getState().courses.length;
+      if (courses.length === 0 && latestCount > 0) {
+        Alert.alert(
+          '同步结果为空',
+          `教务系统返回的 ${res.term || targetTerm} 学期没有课程。为避免误删，已保留你当前的 ${latestCount} 门课程。`,
+          [
+            { text: '保留现有课表', style: 'cancel' },
+            {
+              text: '仍然清空',
+              style: 'destructive',
+              onPress: () => {
+                actions.replaceCourses([]);
+                setSyncMessage(`已清空（${res.term || targetTerm} 无课程）`);
+              },
+            },
+          ],
+        );
+        return;
+      }
       actions.replaceCourses(courses);
       setSyncMessage(`已同步 ${res.term || targetTerm} 学期共 ${courses.length} 门课程`);
     } catch (err) {
@@ -111,7 +136,7 @@ export default function ImportScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 15.5, fontWeight: '700', color: t.text }}>统一认证一键同步</Text>
-                <Text style={{ fontSize: 12, color: t.textTertiary, marginTop: 2 }}>
+                <Text style={{ fontSize: 12, color: t.textTertiary, marginTop: 2, lineHeight: 17 }}>
                   {authUser ? `已登录：${authUser.username}（自动切换学期校验）` : '支持密码 / 短信 / 微信扫码直连 WebVPN'}
                 </Text>
               </View>
@@ -188,6 +213,37 @@ export default function ImportScreen() {
         </Reveal>
 
         <Reveal index={3}>
+          <Card style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 13,
+                  backgroundColor: t.primarySoft,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="people-outline" size={20} color={t.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 15.5, fontWeight: '700', color: t.text }}>同学分享课表</Text>
+                <Text style={{ fontSize: 12, color: t.textTertiary, marginTop: 2 }}>
+                  粘贴室友发来的口令，预览后可合并或替换
+                </Text>
+              </View>
+              <Badge text="免登录" tone="warn" />
+            </View>
+            <GhostButton
+              label="粘贴同学课表口令"
+              icon="clipboard-outline"
+              onPress={() => setShareModalOpen(true)}
+            />
+          </Card>
+        </Reveal>
+
+        <Reveal index={4}>
           <SectionTitle title="内置浏览器导入三步走" />
           <Card style={{ gap: 12 }}>
             {STEPS.map((text, i) => (
@@ -210,7 +266,7 @@ export default function ImportScreen() {
           </Card>
         </Reveal>
 
-        <Reveal index={4}>
+        <Reveal index={5}>
           <Card onPress={() => router.push('/settings')}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Ionicons name="location-outline" size={18} color={t.primary} />
@@ -227,6 +283,13 @@ export default function ImportScreen() {
           </Card>
         </Reveal>
       </ScrollView>
+
+      <ScheduleShareModal
+        visible={shareModalOpen}
+        initialTab="import"
+        onClose={() => setShareModalOpen(false)}
+        onImported={(msg) => setSyncMessage(msg)}
+      />
     </AppBackground>
   );
 }

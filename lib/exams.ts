@@ -193,40 +193,57 @@ function shanghaiTimestamp(dateISO: string, minutesFromMidnight: number): number
   return Date.UTC(y, m - 1, d, h - 8, min, 0, 0);
 }
 
+const EXAM_WINDOW_CACHE_MAX = 200;
+const examWindowCache = new Map<string, ExamWindow | null>();
+
 /**
  * 解析考试时间区间（如 `2026-06-20 09:00-11:00`、`2026年6月20日 14:30~16:30`、`2026-06-20 09:00`）。
- * 无法解析（如空串 /「待定」）时返回 null。
+ * 无法解析（如空串 /「待定」）时返回 null。带容量上限缓存，避免列表/课表反复跑正则。
  */
 export function parseExamWindow(timeText: string): ExamWindow | null {
-  const dateISO = extractExamDateISO(timeText);
-  if (!dateISO) return null;
-
-  const normalized = timeText.replace(/：/g, ':');
-  const rangeMatch = normalized.match(
-    /(\d{1,2}):(\d{2})\s*(?:[-~–—～至])\s*(\d{1,2}):(\d{2})/,
-  );
-  let startMinutes: number;
-  let endMinutes: number;
-
-  if (rangeMatch) {
-    startMinutes = Number(rangeMatch[1]) * 60 + Number(rangeMatch[2]);
-    endMinutes = Number(rangeMatch[3]) * 60 + Number(rangeMatch[4]);
-    if (endMinutes <= startMinutes) endMinutes = Math.min(24 * 60, startMinutes + 120);
-  } else {
-    const singleMatch = normalized.match(/(\d{1,2}):(\d{2})/);
-    if (!singleMatch) return null;
-    startMinutes = Number(singleMatch[1]) * 60 + Number(singleMatch[2]);
-    endMinutes = Math.min(24 * 60, startMinutes + 120);
+  if (examWindowCache.has(timeText)) {
+    return examWindowCache.get(timeText) ?? null;
   }
 
-  if (startMinutes < 0 || startMinutes >= 24 * 60) return null;
-  return {
-    dateISO,
-    startMinutes,
-    endMinutes,
-    startAt: shanghaiTimestamp(dateISO, startMinutes),
-    endAt: shanghaiTimestamp(dateISO, endMinutes),
-  };
+  const dateISO = extractExamDateISO(timeText);
+  let result: ExamWindow | null = null;
+  if (dateISO) {
+    const normalized = timeText.replace(/：/g, ':');
+    const rangeMatch = normalized.match(
+      /(\d{1,2}):(\d{2})\s*(?:[-~–—～至])\s*(\d{1,2}):(\d{2})/,
+    );
+    let startMinutes: number | null = null;
+    let endMinutes = 0;
+
+    if (rangeMatch) {
+      startMinutes = Number(rangeMatch[1]) * 60 + Number(rangeMatch[2]);
+      endMinutes = Number(rangeMatch[3]) * 60 + Number(rangeMatch[4]);
+      if (endMinutes <= startMinutes) endMinutes = Math.min(24 * 60, startMinutes + 120);
+    } else {
+      const singleMatch = normalized.match(/(\d{1,2}):(\d{2})/);
+      if (singleMatch) {
+        startMinutes = Number(singleMatch[1]) * 60 + Number(singleMatch[2]);
+        endMinutes = Math.min(24 * 60, startMinutes + 120);
+      }
+    }
+
+    if (startMinutes !== null && startMinutes >= 0 && startMinutes < 24 * 60) {
+      result = {
+        dateISO,
+        startMinutes,
+        endMinutes,
+        startAt: shanghaiTimestamp(dateISO, startMinutes),
+        endAt: shanghaiTimestamp(dateISO, endMinutes),
+      };
+    }
+  }
+
+  if (examWindowCache.size >= EXAM_WINDOW_CACHE_MAX) {
+    const oldest = examWindowCache.keys().next().value;
+    if (oldest !== undefined) examWindowCache.delete(oldest);
+  }
+  examWindowCache.set(timeText, result);
+  return result;
 }
 
 /** 把考试时间窗映射到课表 1–10 节次区间（供网格叠加渲染） */

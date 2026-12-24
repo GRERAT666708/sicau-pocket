@@ -77,18 +77,24 @@ export default function MeScreen() {
     setProgress(0);
     setNotice(null);
     cancelRef.current = { cancelled: false };
-    const res = await downloadApk(url, (p) => setProgress(p), cancelRef.current, update.manifest?.md5);
-    setDownloading(false);
-    setProgress(null);
-    if (!res.ok) {
-      if (res.reason === 'checksum') {
-        setNotice('安装包校验没通过（可能下载不完整），已改用浏览器下载。');
+    try {
+      const res = await downloadApk(url, (p) => setProgress(p), cancelRef.current, update.manifest?.md5);
+      if (!res.ok) {
+        if (res.reason === 'checksum') {
+          setNotice('安装包校验没通过（可能下载不完整），已改用浏览器下载。');
+        }
+        void Linking.openURL(url).catch(() => {});
+        return;
       }
+      const ok = await installApk(res.uri);
+      if (!ok) void Linking.openURL(url).catch(() => {});
+    } catch {
+      setNotice('下载失败，已改用浏览器打开。');
       void Linking.openURL(url).catch(() => {});
-      return;
+    } finally {
+      setDownloading(false);
+      setProgress(null);
     }
-    const ok = await installApk(res.uri);
-    if (!ok) void Linking.openURL(url).catch(() => {});
   };
 
   const campus = effectiveCampus(settings);
@@ -110,25 +116,23 @@ export default function MeScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={{ fontSize: 24, fontWeight: '700', color: t.text }}>我的</Text>
           <PressScale
-            scaleTo={0.94}
+            scaleTo={0.93}
             haptic
-            onPress={() => router.push('/changelog' as Href)}
+            onPress={() => router.push('/settings')}
             contentStyle={{
               flexDirection: 'row',
               alignItems: 'center',
               gap: 5,
-              paddingHorizontal: 11,
-              paddingVertical: 6,
+              paddingHorizontal: 13,
+              paddingVertical: 7,
               borderRadius: radius.pill,
-              backgroundColor: t.glassTint,
+              backgroundColor: t.primarySoft,
               borderWidth: StyleSheet.hairlineWidth,
-              borderColor: t.glassBorder,
+              borderColor: `${t.primary}38`,
             }}
           >
-            <Ionicons name="time-outline" size={14} color={t.primary} />
-            <Text style={{ fontSize: 12, fontWeight: '700', color: t.text, fontVariant: ['tabular-nums'] }}>
-              v{APP_VERSION}
-            </Text>
+            <Ionicons name="settings-outline" size={15} color={t.primary} />
+            <Text style={{ fontSize: 13, fontWeight: '700', color: t.primary }}>设置</Text>
           </PressScale>
         </View>
       </Reveal>
@@ -188,7 +192,7 @@ export default function MeScreen() {
         title="这里能改的东西"
         points={[
           '上面是专业和校区，点右上角「设置」可以改（校区决定空闲教室的范围）',
-          '四个入口：电费·一卡通、空闲教室、成绩查询、校历',
+          '五个入口：电费·一卡通、空闲教室、成绩查询、考试安排、校历',
           '有新版时顶部会出现更新横幅，点一下直接下载并安装',
         ]}
       />
@@ -223,10 +227,22 @@ export default function MeScreen() {
             </View>
             <PressScale
               scaleTo={0.93}
-              onPress={() => router.push('/settings')}
-              contentStyle={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: t.surfaceAlt }}
+              haptic
+              onPress={() => router.push('/changelog' as Href)}
+              contentStyle={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 99,
+                backgroundColor: t.surfaceAlt,
+              }}
             >
-              <Text style={{ color: t.textSecondary, fontSize: 12, fontWeight: '600' }}>设置</Text>
+              <Ionicons name="time-outline" size={13} color={t.textSecondary} />
+              <Text style={{ color: t.textSecondary, fontSize: 11.5, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
+                v{APP_VERSION}
+              </Text>
             </PressScale>
           </View>
 
@@ -302,9 +318,15 @@ export default function MeScreen() {
         <SectionTitle title="设置" />
         <Card style={{ paddingVertical: 2, paddingHorizontal: 16 }}>
           <ListRow
-            icon="color-palette-outline"
-            title="外观"
-            subtitle={settings.theme === 'system' ? '跟随系统' : settings.theme === 'dark' ? '深色' : '浅色'}
+            icon="options-outline"
+            title="外观、动效与触感"
+            subtitle={`${
+              settings.theme === 'system' ? '跟随系统' : settings.theme === 'dark' ? '深色' : '浅色'
+            } · 动效${
+              ({ lively: '灵动', standard: '标准', calm: '克制', off: '关闭' } as const)[settings.motionPreset ?? 'standard']
+            } · 震动${
+              ({ off: '关闭', soft: '轻柔', standard: '标准', crisp: '清脆' } as const)[settings.hapticPreset ?? 'standard']
+            }`}
             onPress={() => router.push('/settings')}
           />
           <View style={{ height: 1, backgroundColor: t.border }} />

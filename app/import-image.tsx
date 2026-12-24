@@ -47,6 +47,7 @@ export default function ImportImageScreen() {
   );
 
   async function pick() {
+    if (busy) return;
     setError(null);
     setCourses(null);
     setWarnings([]);
@@ -76,11 +77,8 @@ export default function ImportImageScreen() {
       for (const b of bounds) {
         setStep(`正在识别${DAY_LABEL[b.day]}…`);
         const lines = await recognizeRegion(asset.uri, b.left, layout.headerBottom, b.right, height);
-        const dump = JSON.stringify({ day: b.day, lines });
-        for (let i = 0; i < dump.length; i += 500) console.log('[colchunk]', b.day, i, dump.slice(i, i + 500));
         perDay.push({ day: b.day, lines });
       }
-      releaseImage();
 
       // 左侧节次标签的高度和真实单元格对不齐，用整张表的内容行重新划分节次带
       const bands = assignBands(layout.bands, perDay.map((p) => p.lines));
@@ -94,6 +92,9 @@ export default function ImportImageScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
+      try {
+        releaseImage();
+      } catch {}
       setBusy(false);
       setStep('');
     }

@@ -127,8 +127,8 @@ fi
 
 # 只留最近两个版本化文件，避免 /apk/ 越堆越大（latest 永远保留）
 if [[ -d "$DIR/apk" ]]; then
-  ls -1t "$DIR"/apk/sicau-pocket-[0-9]*.apk 2>/dev/null | tail -n +3 | while read -r f; do
-    rm -f "$f"
+  { ls -1t "$DIR"/apk/sicau-pocket-[0-9]*.apk 2>/dev/null || true; } | tail -n +3 | while read -r f; do
+    [[ -n "$f" ]] && rm -f "$f"
   done
 fi
 

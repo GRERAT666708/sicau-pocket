@@ -1,11 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, {
   Easing,
+  cancelAnimation,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -19,7 +23,7 @@ import { Card, Chip, EmptyState, SectionTitle } from '@/components/UIKit';
 import { Heatmap } from '@/components/Heatmap';
 import { radius, spacing } from '@/constants/theme';
 import { dayIndex, fmtClock, fmtTime } from '@/lib/date';
-import { focusTodoActions, useFocusTodos } from '@/lib/focusTodos';
+import { focusTodoActions, hydrateFocusTodos, useFocusTodos } from '@/lib/focusTodos';
 import { focusSummary, heatmap, last7DaysSeries, todaySessions } from '@/lib/stats';
 import { timerActions, useTimer } from '@/lib/timer';
 import { actions, currentWeek, todayCourses, useAppState } from '@/lib/store';
@@ -33,43 +37,46 @@ const BASE_TAGS = ['学习', '阅读', '写作业', '复习', '其他'];
 const STROKE = 10;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-export default function FocusScreen() {
+/** 独立计时器区域：把高频 useTimer() 订阅隔离在子组件，避免每秒重绘下方热力图、待办和记录列表 */
+function FocusTimerSection({
+  ringSize,
+  ringRadius,
+  ringCirc,
+  isWide,
+  allTags,
+  sessionsLength,
+  lastSessionCompleted,
+  deskOpen,
+  onCloseDesk,
+}: {
+  ringSize: number;
+  ringRadius: number;
+  ringCirc: number;
+  isWide: boolean;
+  allTags: string[];
+  sessionsLength: number;
+  lastSessionCompleted: boolean;
+  deskOpen: boolean;
+  onCloseDesk: () => void;
+}) {
   const t = useTheme();
-  const layout = useLayout();
-  const isWide = layout.isWide;
-  const ringSize = isWide ? 304 : 262;
-  const ringRadius = (ringSize - STROKE) / 2;
-  const ringCirc = 2 * Math.PI * ringRadius;
   const reduced = useReducedMotion();
-  const insets = useSafeAreaInsets();
-  const { sessions, courses, settings } = useAppState();
+  const [isFocused, setIsFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setIsFocused(true);
+      return () => setIsFocused(false);
+    }, []),
+  );
+  const [appActive, setAppActive] = useState(() => AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const { state, remaining, progress } = useTimer();
-  const todos = useFocusTodos();
-  const [todoDraft, setTodoDraft] = useState('');
-  const [deskOpen, setDeskOpen] = useState(false);
 
-  const completedTodoCount = todos.filter((x) => x.done).length;
-  const handleAddTodo = () => {
-    if (focusTodoActions.add(todoDraft)) setTodoDraft('');
-  };
-
-  const stats = focusSummary(sessions);
-  const today = todaySessions(sessions);
-  const cells = useMemo(() => heatmap(sessions, 17), [sessions]);
-  const weekBars = useMemo(() => last7DaysSeries(sessions), [sessions]);
-  const barMax = Math.max(25, ...weekBars.map((b) => b.minutes));
-
-  const dailyGoal = settings.focusDailyGoal && settings.focusDailyGoal >= 15 ? settings.focusDailyGoal : 60;
-  const goalProgress = Math.min(1, stats.todayMinutes / dailyGoal);
-
-  // 自动提取今天课程名作为快捷专注标签（最多 3 个）
-  const courseTags = useMemo(() => {
-    const now = new Date();
-    const entries = todayCourses(courses, dayIndex(now), currentWeek(settings, now));
-    const uniq = Array.from(new Set(entries.map((e) => e.course.name.trim()).filter(Boolean)));
-    return uniq.slice(0, 3);
-  }, [courses, settings]);
-  const allTags = useMemo(() => [...courseTags, ...BASE_TAGS.filter((t) => !courseTags.includes(t))], [courseTags]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      setAppActive(next === 'active');
+    });
+    return () => sub.remove();
+  }, []);
 
   const running = state.phase === 'running';
   const idle = state.phase === 'idle';
@@ -78,6 +85,9 @@ export default function FocusScreen() {
 
   const ringProgress = useSharedValue(progress);
   const ringScale = useSharedValue(1);
+  const pulseOpacity = useSharedValue(0);
+  const pulseScale = useSharedValue(1);
+  const prevSessionsLenRef = useRef(sessionsLength);
 
   useEffect(() => {
     const clamped = Math.min(Math.max(progress, 0), 1);
@@ -92,12 +102,49 @@ export default function FocusScreen() {
   }, [progress, reduced, ringProgress]);
 
   useEffect(() => {
-    if (reduced) {
-      ringScale.value = 1;
+    const shouldAnimatePulse = !reduced && running && isFocused && appActive;
+    if (!shouldAnimatePulse) {
+      cancelAnimation(pulseScale);
+      cancelAnimation(pulseOpacity);
+      ringScale.value = reduced ? 1 : withSpring(running ? 1.015 : 1, SPRING.normal);
+      pulseOpacity.value = reduced ? 0 : withTiming(0, { duration: DUR.fast });
+      pulseScale.value = reduced ? 1 : withTiming(1, { duration: DUR.fast });
       return;
     }
-    ringScale.value = withSpring(running ? 1.02 : 1, SPRING.normal);
-  }, [reduced, ringScale, running]);
+    ringScale.value = withSequence(
+      withSpring(1.035, SPRING.press),
+      withSpring(1.015, SPRING.normal),
+    );
+    pulseScale.value = 1;
+    pulseOpacity.value = 0.34;
+    pulseScale.value = withRepeat(
+      withTiming(1.13, { duration: 1800, easing: Easing.out(Easing.cubic) }),
+      -1,
+      false,
+    );
+    pulseOpacity.value = withRepeat(
+      withTiming(0, { duration: 1800, easing: Easing.out(Easing.cubic) }),
+      -1,
+      false,
+    );
+    return () => {
+      cancelAnimation(pulseScale);
+      cancelAnimation(pulseOpacity);
+    };
+  }, [appActive, isFocused, pulseOpacity, pulseScale, reduced, ringScale, running, state.phase]);
+
+  // 专注完成瞬间：读取最新追加的最后一条记录（addSession 是 push 追加）
+  useEffect(() => {
+    if (sessionsLength > prevSessionsLenRef.current) {
+      if (lastSessionCompleted && !reduced) {
+        pulseScale.value = 1;
+        pulseOpacity.value = 0.55;
+        pulseScale.value = withTiming(1.22, { duration: 680, easing: Easing.out(Easing.cubic) });
+        pulseOpacity.value = withTiming(0, { duration: 680, easing: Easing.out(Easing.cubic) });
+      }
+    }
+    prevSessionsLenRef.current = sessionsLength;
+  }, [lastSessionCompleted, pulseOpacity, pulseScale, reduced, sessionsLength]);
 
   const animatedCircleProps = useAnimatedProps(() => ({
     strokeDashoffset: ringCirc * (1 - ringProgress.value),
@@ -106,6 +153,268 @@ export default function FocusScreen() {
   const ringWrapStyle = useAnimatedStyle(() => ({
     transform: [{ scale: ringScale.value }],
   }));
+
+  const pulseHaloStyle = useAnimatedStyle(() => ({
+    opacity: pulseOpacity.value,
+    transform: [{ scale: pulseScale.value }],
+  }));
+
+  return (
+    <>
+      {state.lastCompleted ? (
+        <Reveal index={0}>
+          <Card
+            style={{
+              marginTop: isWide ? 4 : 16,
+              marginBottom: isWide ? 10 : 0,
+              paddingVertical: 14,
+              paddingHorizontal: 14,
+              backgroundColor: t.primarySoft,
+              borderColor: `${t.primary}38`,
+              gap: 10,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+                <Ionicons
+                  name={state.lastCompleted.isBreak ? 'cafe-outline' : 'checkmark-circle'}
+                  size={18}
+                  color={t.primary}
+                />
+                <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.text, flex: 1 }} numberOfLines={1}>
+                  {state.lastCompleted.isBreak
+                    ? '休息结束，准备开始下一轮？'
+                    : `已完成 ${state.lastCompleted.minutes} 分钟 · ${state.lastCompleted.tag}`}
+                </Text>
+              </View>
+              <Pressable onPress={() => timerActions.dismissCompleted()} hitSlop={10}>
+                <Ionicons name="close" size={18} color={t.textSecondary} />
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {!state.lastCompleted.isBreak ? (
+                <Pressable
+                  onPress={() => timerActions.startBreak(5)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 9,
+                    borderRadius: radius.pill,
+                    backgroundColor: t.primary,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: t.onPrimary }}>休息 5 分钟</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() => timerActions.start(state.durationMin, state.tag)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 9,
+                  borderRadius: radius.pill,
+                  backgroundColor: state.lastCompleted.isBreak ? t.primary : t.surface,
+                  alignItems: 'center',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: '700',
+                    color: state.lastCompleted.isBreak ? t.onPrimary : t.primary,
+                  }}
+                >
+                  再来一轮
+                </Text>
+              </Pressable>
+            </View>
+          </Card>
+        </Reveal>
+      ) : null}
+      <Reveal index={1}>
+        <View style={{ alignItems: 'center', marginTop: isWide ? 10 : 26 }}>
+          <Animated.View style={[{ width: ringSize, height: ringSize, alignItems: 'center', justifyContent: 'center' }, ringWrapStyle]}>
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                {
+                  position: 'absolute',
+                  width: ringSize,
+                  height: ringSize,
+                  borderRadius: ringSize / 2,
+                  borderWidth: 2,
+                  borderColor: state.isBreak ? t.accent : t.primary,
+                },
+                pulseHaloStyle,
+              ]}
+            />
+            <Svg width={ringSize} height={ringSize} style={{ position: 'absolute' }}>
+              <Circle
+                cx={ringSize / 2}
+                cy={ringSize / 2}
+                r={ringRadius}
+                stroke={state.isBreak ? t.accentSoft : t.primarySoft}
+                strokeWidth={STROKE}
+                fill="none"
+              />
+              <AnimatedCircle
+                cx={ringSize / 2}
+                cy={ringSize / 2}
+                r={ringRadius}
+                stroke={state.isBreak ? t.accent : t.primary}
+                strokeWidth={STROKE}
+                fill="none"
+                strokeDasharray={`${ringCirc}`}
+                animatedProps={animatedCircleProps}
+                strokeLinecap="round"
+                transform={`rotate(-90 ${ringSize / 2} ${ringSize / 2})`}
+              />
+            </Svg>
+            <Text style={{ fontSize: 46, fontWeight: '300', color: t.text, letterSpacing: 1, fontVariant: ['tabular-nums'] }}>
+              {fmtClock(display)}
+            </Text>
+            <Text style={{ fontSize: 12.5, color: state.isBreak ? t.accent : t.textTertiary, marginTop: 8 }}>
+              {idle ? '准备开始' : paused ? '已暂停' : state.isBreak ? '短休息中' : `专注 · ${state.tag}`}
+            </Text>
+            {!idle ? (
+              <Text style={{ fontSize: 11, color: t.textTertiary, marginTop: 4 }}>
+                计划 {state.durationMin} 分钟
+              </Text>
+            ) : null}
+          </Animated.View>
+        </View>
+      </Reveal>
+
+      <Reveal index={2}>
+        {idle ? (
+          <>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 18 }}>
+              {DURATIONS.map((d) => (
+                <Chip key={d} label={`${d} 分钟`} active={state.durationMin === d} onPress={() => timerActions.setDuration(d)} />
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              {allTags.map((tag) => (
+                <Chip key={tag} label={tag} active={state.tag === tag} tone="primary" onPress={() => timerActions.setTag(tag)} />
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 24 }}>
+          {idle ? (
+            <PressScale
+              haptic
+              onPress={() => timerActions.start(state.durationMin, state.tag)}
+              style={{ flex: 1 }}
+              contentStyle={{
+                backgroundColor: t.primary,
+                borderRadius: 18,
+                paddingVertical: 16,
+                alignItems: 'center',
+                flexDirection: 'row',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
+              <Ionicons name="play" size={18} color={t.onPrimary} />
+              <Text style={{ color: t.onPrimary, fontSize: 16, fontWeight: '700' }}>开始专注</Text>
+            </PressScale>
+          ) : (
+            <>
+              <PressScale
+                haptic
+                onPress={() => (running ? timerActions.pause() : timerActions.resume())}
+                style={{ flex: 1.4 }}
+                contentStyle={{
+                  backgroundColor: state.isBreak ? t.accent : t.primary,
+                  borderRadius: 18,
+                  paddingVertical: 16,
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}
+              >
+                <Ionicons name={running ? 'pause' : 'play'} size={18} color={t.onPrimary} />
+                <Text style={{ color: t.onPrimary, fontSize: 16, fontWeight: '700' }}>{running ? '暂停' : '继续'}</Text>
+              </PressScale>
+              <PressScale
+                haptic
+                onPress={() => timerActions.cancel()}
+                style={{ flex: 1 }}
+                contentStyle={{
+                  backgroundColor: t.surfaceAlt,
+                  borderRadius: 18,
+                  paddingVertical: 16,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ color: t.textSecondary, fontSize: 15, fontWeight: '600' }}>
+                  {state.isBreak ? '跳过休息' : '结束'}
+                </Text>
+              </PressScale>
+            </>
+          )}
+        </View>
+      </Reveal>
+
+      {deskOpen ? (
+        <FocusDeskClock
+          visible
+          phase={state.phase}
+          displaySec={display}
+          progress={progress}
+          durationMin={state.durationMin}
+          tag={state.tag}
+          isBreak={state.isBreak}
+          onClose={onCloseDesk}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export default function FocusScreen() {
+  const t = useTheme();
+  const layout = useLayout();
+  const isWide = layout.isWide;
+  const ringSize = isWide ? 304 : 262;
+  const ringRadius = (ringSize - STROKE) / 2;
+  const ringCirc = 2 * Math.PI * ringRadius;
+  const insets = useSafeAreaInsets();
+  const { sessions, courses, settings } = useAppState();
+  const todos = useFocusTodos();
+  const [todoDraft, setTodoDraft] = useState('');
+  const [deskOpen, setDeskOpen] = useState(false);
+
+  useEffect(() => {
+    void hydrateFocusTodos().catch(() => {});
+  }, []);
+
+  const completedTodoCount = useMemo(() => todos.filter((x) => x.done).length, [todos]);
+  const handleAddTodo = () => {
+    if (focusTodoActions.add(todoDraft)) setTodoDraft('');
+  };
+
+  const stats = useMemo(() => focusSummary(sessions), [sessions]);
+  const today = useMemo(() => todaySessions(sessions), [sessions]);
+  const cells = useMemo(() => heatmap(sessions, 17), [sessions]);
+  const weekBars = useMemo(() => last7DaysSeries(sessions), [sessions]);
+  const barMax = Math.max(25, ...weekBars.map((b) => b.minutes));
+
+  const dailyGoal = settings.focusDailyGoal && settings.focusDailyGoal >= 15 ? settings.focusDailyGoal : 60;
+  const goalProgress = Math.min(1, stats.todayMinutes / dailyGoal);
+
+  // 自动提取今天课程名作为快捷专注标签（最多 3 个）
+  const courseTags = useMemo(() => {
+    const now = new Date();
+    const entries = todayCourses(courses, dayIndex(now), currentWeek(settings, now));
+    const uniq = Array.from(new Set(entries.map((e) => e.course.name.trim()).filter(Boolean)));
+    return uniq.slice(0, 3);
+  }, [courses, settings]);
+  const allTags = useMemo(() => [...courseTags, ...BASE_TAGS.filter((tag) => !courseTags.includes(tag))], [courseTags]);
+  const lastSessionCompleted = sessions.length > 0 && Boolean(sessions[sessions.length - 1]?.completed);
 
   return (
     <AppBackground>
@@ -158,189 +467,17 @@ export default function FocusScreen() {
         />
         <View style={isWide ? { flexDirection: 'row', alignItems: 'flex-start', gap: 28, marginTop: 12 } : undefined}>
         <View style={isWide ? { flex: 0.95 } : undefined}>
-        {state.lastCompleted ? (
-          <Reveal index={0}>
-            <Card
-              style={{
-                marginTop: isWide ? 4 : 16,
-                marginBottom: isWide ? 10 : 0,
-                paddingVertical: 14,
-                paddingHorizontal: 14,
-                backgroundColor: t.primarySoft,
-                borderColor: `${t.primary}38`,
-                gap: 10,
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
-                  <Ionicons
-                    name={state.lastCompleted.isBreak ? 'cafe-outline' : 'checkmark-circle'}
-                    size={18}
-                    color={t.primary}
-                  />
-                  <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.text, flex: 1 }} numberOfLines={1}>
-                    {state.lastCompleted.isBreak
-                      ? '休息结束，准备开始下一轮？'
-                      : `已完成 ${state.lastCompleted.minutes} 分钟 · ${state.lastCompleted.tag}`}
-                  </Text>
-                </View>
-                <Pressable onPress={() => timerActions.dismissCompleted()} hitSlop={10}>
-                  <Ionicons name="close" size={18} color={t.textSecondary} />
-                </Pressable>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {!state.lastCompleted.isBreak ? (
-                  <Pressable
-                    onPress={() => timerActions.startBreak(5)}
-                    style={{
-                      flex: 1,
-                      paddingVertical: 9,
-                      borderRadius: radius.pill,
-                      backgroundColor: t.primary,
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Text style={{ fontSize: 12.5, fontWeight: '700', color: t.onPrimary }}>休息 5 分钟</Text>
-                  </Pressable>
-                ) : null}
-                <Pressable
-                  onPress={() => timerActions.start(state.durationMin, state.tag)}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 9,
-                    borderRadius: radius.pill,
-                    backgroundColor: state.lastCompleted.isBreak ? t.primary : t.surface,
-                    alignItems: 'center',
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: '700',
-                      color: state.lastCompleted.isBreak ? t.onPrimary : t.primary,
-                    }}
-                  >
-                    再来一轮
-                  </Text>
-                </Pressable>
-              </View>
-            </Card>
-          </Reveal>
-        ) : null}
-        <Reveal index={1}>
-          <View style={{ alignItems: 'center', marginTop: isWide ? 10 : 26 }}>
-            <Animated.View style={[{ width: ringSize, height: ringSize, alignItems: 'center', justifyContent: 'center' }, ringWrapStyle]}>
-              <Svg width={ringSize} height={ringSize} style={{ position: 'absolute' }}>
-                <Circle
-                  cx={ringSize / 2}
-                  cy={ringSize / 2}
-                  r={ringRadius}
-                  stroke={state.isBreak ? t.accentSoft : t.primarySoft}
-                  strokeWidth={STROKE}
-                  fill="none"
-                />
-                <AnimatedCircle
-                  cx={ringSize / 2}
-                  cy={ringSize / 2}
-                  r={ringRadius}
-                  stroke={state.isBreak ? t.accent : t.primary}
-                  strokeWidth={STROKE}
-                  fill="none"
-                  strokeDasharray={`${ringCirc}`}
-                  animatedProps={animatedCircleProps}
-                  strokeLinecap="round"
-                  transform={`rotate(-90 ${ringSize / 2} ${ringSize / 2})`}
-                />
-              </Svg>
-              <Text style={{ fontSize: 46, fontWeight: '300', color: t.text, letterSpacing: 1, fontVariant: ['tabular-nums'] }}>
-                {fmtClock(display)}
-              </Text>
-              <Text style={{ fontSize: 12.5, color: state.isBreak ? t.accent : t.textTertiary, marginTop: 8 }}>
-                {idle ? '准备开始' : paused ? '已暂停' : state.isBreak ? '短休息中' : `专注 · ${state.tag}`}
-              </Text>
-              {!idle ? (
-                <Text style={{ fontSize: 11, color: t.textTertiary, marginTop: 4 }}>
-                  计划 {state.durationMin} 分钟
-                </Text>
-              ) : null}
-            </Animated.View>
-          </View>
-        </Reveal>
-
-        <Reveal index={2}>
-          {idle ? (
-            <>
-              <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 18 }}>
-                {DURATIONS.map((d) => (
-                  <Chip key={d} label={`${d} 分钟`} active={state.durationMin === d} onPress={() => timerActions.setDuration(d)} />
-                ))}
-              </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                {allTags.map((tag) => (
-                  <Chip key={tag} label={tag} active={state.tag === tag} tone="primary" onPress={() => timerActions.setTag(tag)} />
-                ))}
-              </View>
-            </>
-          ) : null}
-
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 24 }}>
-            {idle ? (
-              <PressScale
-                haptic
-                onPress={() => timerActions.start(state.durationMin, state.tag)}
-                style={{ flex: 1 }}
-                contentStyle={{
-                  backgroundColor: t.primary,
-                  borderRadius: 18,
-                  paddingVertical: 16,
-                  alignItems: 'center',
-                  flexDirection: 'row',
-                  justifyContent: 'center',
-                  gap: 8,
-                }}
-              >
-                <Ionicons name="play" size={18} color={t.onPrimary} />
-                <Text style={{ color: t.onPrimary, fontSize: 16, fontWeight: '700' }}>开始专注</Text>
-              </PressScale>
-            ) : (
-              <>
-                <PressScale
-                  haptic
-                  onPress={() => (running ? timerActions.pause() : timerActions.resume())}
-                  style={{ flex: 1.4 }}
-                  contentStyle={{
-                    backgroundColor: state.isBreak ? t.accent : t.primary,
-                    borderRadius: 18,
-                    paddingVertical: 16,
-                    alignItems: 'center',
-                    flexDirection: 'row',
-                    justifyContent: 'center',
-                    gap: 8,
-                  }}
-                >
-                  <Ionicons name={running ? 'pause' : 'play'} size={18} color={t.onPrimary} />
-                  <Text style={{ color: t.onPrimary, fontSize: 16, fontWeight: '700' }}>{running ? '暂停' : '继续'}</Text>
-                </PressScale>
-                <PressScale
-                  haptic
-                  onPress={() => timerActions.cancel()}
-                  style={{ flex: 1 }}
-                  contentStyle={{
-                    backgroundColor: t.surfaceAlt,
-                    borderRadius: 18,
-                    paddingVertical: 16,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Text style={{ color: t.textSecondary, fontSize: 15, fontWeight: '600' }}>
-                    {state.isBreak ? '跳过休息' : '结束'}
-                  </Text>
-                </PressScale>
-              </>
-            )}
-          </View>
-        </Reveal>
+        <FocusTimerSection
+          ringSize={ringSize}
+          ringRadius={ringRadius}
+          ringCirc={ringCirc}
+          isWide={isWide}
+          allTags={allTags}
+          sessionsLength={sessions.length}
+          lastSessionCompleted={lastSessionCompleted}
+          deskOpen={deskOpen}
+          onCloseDesk={() => setDeskOpen(false)}
+        />
 
         {/* 左栏补充今日目标 + 三卡，拉平左右两栏视觉高度 */}
         <Reveal index={3}>
@@ -605,17 +742,6 @@ export default function FocusScreen() {
         </View>
         </View>
       </ScrollView>
-
-      <FocusDeskClock
-        visible={deskOpen}
-        phase={state.phase}
-        displaySec={display}
-        progress={progress}
-        durationMin={state.durationMin}
-        tag={state.tag}
-        isBreak={state.isBreak}
-        onClose={() => setDeskOpen(false)}
-      />
     </AppBackground>
   );
 }

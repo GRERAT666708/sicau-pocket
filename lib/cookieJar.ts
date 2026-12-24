@@ -147,9 +147,11 @@ export class CookieJar {
         } else if (attrName === 'httponly') {
           httpOnly = true;
         } else if (attrName === 'max-age') {
-          const seconds = Number(attrVal);
-          if (Number.isFinite(seconds)) {
-            maxAgeMs = seconds * 1000;
+          if (/^-?\d+$/.test(attrVal)) {
+            const seconds = Number(attrVal);
+            if (Number.isFinite(seconds)) {
+              maxAgeMs = seconds * 1000;
+            }
           }
         } else if (attrName === 'expires' && attrVal) {
           const ts = Date.parse(attrVal);

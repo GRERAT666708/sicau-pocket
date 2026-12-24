@@ -182,7 +182,9 @@ async function ensureChannel(): Promise<void> {
 /**
  * 清空旧提醒 → 按当前课表重排。可以随便重复调用。
  */
-export async function syncClassReminders(
+let reminderChain: Promise<unknown> = Promise.resolve();
+
+async function runSyncClassReminders(
   courses: Course[],
   settings: AppSettings,
   options: { requestPermission?: boolean; exams?: ExamItem[] } = {},
@@ -203,7 +205,7 @@ export async function syncClassReminders(
 
   await ensureChannel();
 
-  const examEvents = buildExamReminderEvents(options.exams ?? getExams().items);
+  const examEvents = buildExamReminderEvents(options.exams ?? getExams().items).slice(0, MAX_SCHEDULED);
   const classEvents = buildReminderEvents(courses, settings);
   // 考试提醒优先保留，再按时间合并并受 MAX_SCHEDULED 上限保护
   const remainingSlots = Math.max(0, MAX_SCHEDULED - examEvents.length);
@@ -232,6 +234,18 @@ export async function syncClassReminders(
     }
   }
   return { ok: true, scheduled, lead };
+}
+
+export function syncClassReminders(
+  courses: Course[],
+  settings: AppSettings,
+  options: { requestPermission?: boolean; exams?: ExamItem[] } = {},
+): Promise<ReminderSyncResult> {
+  const task = reminderChain
+    .catch(() => {})
+    .then(() => runSyncClassReminders(courses, settings, options));
+  reminderChain = task;
+  return task;
 }
 
 /** 调试/设置页用：现在排了多少条 */

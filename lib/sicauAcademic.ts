@@ -82,11 +82,15 @@ export type ScheduleSyncSnapshot = {
   term: string;
   slots: ParsedSlot[];
   fetchedAt: number;
+  detectedName?: string;
+  detectedMajor?: string;
 };
 
 export type ExamSyncSnapshot = {
   items: ExamItem[];
   fetchedAt: number;
+  detectedName?: string;
+  detectedMajor?: string;
 };
 
 type CacheEntry<T> = {
@@ -185,6 +189,7 @@ export class SicauAcademicService {
     });
     this.assertToken(token, opts.signal);
     if (isAuthenticationPage(html)) {
+      this.auth.invalidateJiaowuSession();
       throw new SicauAuthError('auth_expired', '教务登录状态已失效，请重新登录');
     }
     return html;
@@ -243,19 +248,20 @@ export class SicauAcademicService {
     title: string,
     token: { authGen: number; localGen: number },
     signal?: AbortSignal,
-  ): Promise<GradeRanking | null> {
+  ): Promise<{ ranking: GradeRanking | null; html: string | null }> {
     try {
       const html = await this.requestHtml(path, token, { signal });
-      const ranking = parseGradeRanking(html, title);
+      const expectedStudentId = this.auth.getCurrentUser()?.username;
+      const ranking = parseGradeRanking(html, title, expectedStudentId);
       if (!isConfirmedRankingPage(html, ranking)) {
         diagLog('notice', 'academic', `排名页面内容异常，降级为无排名（${title}）`);
-        return null;
+        return { ranking: null, html };
       }
-      return ranking;
+      return { ranking, html };
     } catch (err) {
       if (isTerminalError(err)) throw err;
       diagLog('notice', 'academic', `排名抓取失败，降级为无排名（${title}）`);
-      return null;
+      return { ranking: null, html: null };
     }
   }
 
@@ -289,9 +295,10 @@ export class SicauAcademicService {
         const effPath = resolveJiaowuHref(ACADEMIC_PATHS.gradeMenu, effHref ?? ACADEMIC_PATHS.gradesEffective);
 
         opts.onProgress?.({ steps, activeIndex: 2 });
+        const expectedStudentId = this.auth.getCurrentUser()?.username;
         let items: GradeItem[] | null = null;
-        let detectedName = menuHtml ? detectPersonName(menuHtml) : undefined;
-        let detectedMajor = menuHtml ? detectMajor(menuHtml) : undefined;
+        let detectedName = menuHtml ? detectPersonName(menuHtml, expectedStudentId) : undefined;
+        let detectedMajor = menuHtml ? detectMajor(menuHtml, expectedStudentId) : undefined;
         const candidates: (() => Promise<string | null>)[] = [
           () => this.optionalHtml(effPath, token, opts.signal),
           () => this.optionalHtml(ACADEMIC_PATHS.gradesAll, token, opts.signal),
@@ -308,8 +315,8 @@ export class SicauAcademicService {
         for (const run of candidates) {
           const html = await run();
           if (!html) continue;
-          if (!detectedName) detectedName = detectPersonName(html);
-          if (!detectedMajor) detectedMajor = detectMajor(html);
+          if (!detectedName) detectedName = detectPersonName(html, expectedStudentId);
+          if (!detectedMajor) detectedMajor = detectMajor(html, expectedStudentId);
           const parsed = parseGrades(html);
           const list = parsed.ok ? filterEffectiveGrades(parsed.items) : [];
           if (isConfirmedGradePage(html, list)) {
@@ -322,9 +329,16 @@ export class SicauAcademicService {
         }
 
         opts.onProgress?.({ steps, activeIndex: 3 });
-        const initialRequired = await this.fetchRanking(ACADEMIC_PATHS.rankInitialRequired, '初修必修加权排名', token, opts.signal);
+        const initRes = await this.fetchRanking(ACADEMIC_PATHS.rankInitialRequired, '初修必修加权排名', token, opts.signal);
         opts.onProgress?.({ steps, activeIndex: 4 });
-        const all = await this.fetchRanking(ACADEMIC_PATHS.rankAll, '全部成绩加权排名', token, opts.signal);
+        const allRes = await this.fetchRanking(ACADEMIC_PATHS.rankAll, '全部成绩加权排名', token, opts.signal);
+        const initialRequired = initRes.ranking;
+        const all = allRes.ranking;
+        for (const rHtml of [initRes.html, allRes.html]) {
+          if (!rHtml) continue;
+          if (!detectedName) detectedName = detectPersonName(rHtml, expectedStudentId);
+          if (!detectedMajor) detectedMajor = detectMajor(rHtml, expectedStudentId);
+        }
 
         opts.onProgress?.({ steps, activeIndex: 5 });
         this.assertToken(token, opts.signal);
@@ -410,8 +424,18 @@ export class SicauAcademicService {
           throw new SicauAuthError('invalid_response', '考试页面格式异常，无法确认完整安排，请重试');
         }
 
+        const expectedStudentId = this.auth.getCurrentUser()?.username;
         const merged = annotateExamTerms(mergeExams(primaryItems, makeupItems), opts.termStartDates);
-        const value: ExamSyncSnapshot = { items: merged, fetchedAt: this.now() };
+        const detectedName =
+          detectPersonName(primaryHtml, expectedStudentId) ?? detectPersonName(makeupHtml, expectedStudentId);
+        const detectedMajor =
+          detectMajor(primaryHtml, expectedStudentId) ?? detectMajor(makeupHtml, expectedStudentId);
+        const value: ExamSyncSnapshot = {
+          items: merged,
+          fetchedAt: this.now(),
+          detectedName,
+          detectedMajor,
+        };
         this.examCache = {
           accountId: token.accountId,
           value,
@@ -496,8 +520,11 @@ export class SicauAcademicService {
           new Set([primaryPath, ACADEMIC_PATHS.schedule, ACADEMIC_PATHS.courseSelect]),
         );
 
+        const expectedStudentId = this.auth.getCurrentUser()?.username;
         let validPageSeen = false;
         let confirmedEmpty = false;
+        let detectedName = parentHtml ? detectPersonName(parentHtml, expectedStudentId) : undefined;
+        let detectedMajor = parentHtml ? detectMajor(parentHtml, expectedStudentId) : undefined;
         for (let i = 0; i < candidates.length; i += 1) {
           opts.onProgress?.({
             steps,
@@ -507,6 +534,8 @@ export class SicauAcademicService {
           const html = await this.optionalHtml(candidates[i], token, opts.signal);
           if (!html) continue;
           validPageSeen = true;
+          if (!detectedName) detectedName = detectPersonName(html, expectedStudentId);
+          if (!detectedMajor) detectedMajor = detectMajor(html, expectedStudentId);
           confirmedEmpty = confirmedEmpty || isConfirmedEmptySchedulePage(html);
           const slots = parseTimetableAny(html);
           if (slots.length > 0) {
@@ -516,6 +545,8 @@ export class SicauAcademicService {
               term: termState.selectedTerm || targetTerm,
               slots,
               fetchedAt: this.now(),
+              detectedName,
+              detectedMajor,
             };
             if (targetTerm && termState.verified) {
               this.scheduleCache.set(targetTerm, {
@@ -538,6 +569,10 @@ export class SicauAcademicService {
           return null;
         });
 
+        if (postedHtml) {
+          if (!detectedName) detectedName = detectPersonName(postedHtml, expectedStudentId);
+          if (!detectedMajor) detectedMajor = detectMajor(postedHtml, expectedStudentId);
+        }
         const postedSlots = postedHtml ? parseTimetableAny(postedHtml) : [];
         confirmedEmpty = confirmedEmpty || Boolean(postedHtml && isConfirmedEmptySchedulePage(postedHtml));
         if (!validPageSeen && !postedHtml) {
@@ -553,6 +588,8 @@ export class SicauAcademicService {
           term: termState.selectedTerm || targetTerm,
           slots: postedSlots,
           fetchedAt: this.now(),
+          detectedName,
+          detectedMajor,
         };
         if (targetTerm && termState.verified) {
           this.scheduleCache.set(targetTerm, {

@@ -1,74 +1,118 @@
-import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { DUR, SPRING, useReducedMotion } from '@/components/motion';
 import { radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
+function withAlpha(color: string, alpha: number): string {
+  const trimmed = color.trim();
+  const hex = /^#([0-9a-f]{6})$/i.exec(trimmed);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(trimmed);
+  if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
+  return color;
+}
+
 /**
- * 半透明玻璃材质：模糊层 + 染色 + 镜面高光 + 亮边。
+ * 轻量化毛玻璃材质：外层负责阴影（不裁切），内层负责高通透染色 + 镜面高光 + 亮边。
  *
- * 三层叠出来：模糊层（BlurView）→ 半透明染色层 → 顶部镜面高光 + 1px 亮边。
- * 安卓上 BlurView 是近似的（真实模糊只有 iOS 有），所以染色更实一点保证可读性。
+ * 已彻底移除普通卡片内的 expo-blur 实时模糊，消除离屏重模糊掉帧并减少原生模块依赖；
+ * 底部导航栏 TabBar 保留原生 iOS 26 液态玻璃折射。
  */
 export function GlassSurface({
   children,
   style,
   radiusValue = radius.lg,
-  intensity = 28,
   strong = false,
   highlight = true,
+  toneColor,
+  borderColor,
   contentStyle,
 }: {
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   radiusValue?: number;
+  /** 兼容旧调用方（已不再触发实时模糊） */
   intensity?: number;
   /** 更高不透明度（浮层、按钮用） */
   strong?: boolean;
   highlight?: boolean;
+  /** 语义底色（dangerSoft / accentSoft / primarySoft 等），以高通透染色叠加 */
+  toneColor?: string;
+  /** 覆盖默认玻璃边框色 */
+  borderColor?: string;
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
-  const tint = strong ? t.glassStrong : t.glassTint;
+  const isDark = t.scheme === 'dark';
+  const defaultTint = strong
+    ? isDark
+      ? 'rgba(22, 34, 30, 0.96)'
+      : 'rgba(255, 255, 255, 0.96)'
+    : isDark
+      ? 'rgba(24, 38, 33, 0.9)'
+      : 'rgba(255, 255, 255, 0.88)';
+  const tint = toneColor ? withAlpha(toneColor, isDark ? 0.92 : 0.96) : defaultTint;
+  const effectiveBorder = borderColor ?? t.glassBorder;
+  const outerShadowBg = toneColor
+    ? withAlpha(toneColor, isDark ? 0.9 : 0.96)
+    : isDark
+      ? 'rgba(22, 34, 30, 0.92)'
+      : 'rgba(255, 255, 255, 0.92)';
 
   return (
     <View
       style={[
         {
           borderRadius: radiusValue,
-          overflow: 'hidden',
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: t.glassBorder,
-          backgroundColor: Platform.OS === 'android' ? tint : 'transparent',
+          backgroundColor: outerShadowBg,
           shadowColor: '#08251A',
-          shadowOpacity: t.scheme === 'dark' ? 0.5 : 0.1,
-          shadowRadius: 18,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 4,
+          shadowOpacity: isDark ? 0.42 : 0.08,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 5 },
+          elevation: 3,
         },
         style,
       ]}
     >
-      <BlurView
-        intensity={Platform.OS === 'android' ? intensity * 0.55 : intensity}
-        tint={t.scheme === 'dark' ? 'dark' : 'light'}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
-      {highlight ? (
-        <LinearGradient
-          colors={[t.glassHighlight, 'rgba(255,255,255,0)']}
-          start={{ x: 0.15, y: 0 }}
-          end={{ x: 0.85, y: 0.55 }}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
-      ) : null}
-      <View style={contentStyle}>{children}</View>
+      <View
+        style={{
+          borderRadius: radiusValue,
+          overflow: 'hidden',
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: effectiveBorder,
+        }}
+      >
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
+        {highlight ? (
+          <LinearGradient
+            colors={[
+              toneColor
+                ? isDark
+                  ? 'rgba(255,255,255,0.08)'
+                  : 'rgba(255,255,255,0.34)'
+                : isDark
+                  ? 'rgba(255,255,255,0.09)'
+                  : 'rgba(255,255,255,0.52)',
+              'rgba(255,255,255,0)',
+            ]}
+            start={{ x: 0.15, y: 0 }}
+            end={{ x: 0.85, y: 0.55 }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+        ) : null}
+        <View style={contentStyle}>{children}</View>
+      </View>
     </View>
   );
 }
@@ -86,6 +130,8 @@ export function GlassPressable({
   radiusValue = radius.lg,
   intensity = 28,
   strong = false,
+  toneColor,
+  borderColor,
   contentStyle,
   disabled,
 }: {
@@ -95,6 +141,8 @@ export function GlassPressable({
   radiusValue?: number;
   intensity?: number;
   strong?: boolean;
+  toneColor?: string;
+  borderColor?: string;
   contentStyle?: StyleProp<ViewStyle>;
   disabled?: boolean;
 }) {
@@ -127,7 +175,7 @@ export function GlassPressable({
   return (
     <Animated.View style={[scaleStyle, style]}>
       <Pressable onPress={onPress} onPressIn={pressIn} onPressOut={pressOut} disabled={disabled}>
-        <GlassSurface radiusValue={radiusValue} intensity={intensity} strong={strong}>
+        <GlassSurface radiusValue={radiusValue} intensity={intensity} strong={strong} toneColor={toneColor} borderColor={borderColor}>
           <View style={contentStyle}>{children}</View>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, glowStyle]}>
             <LinearGradient

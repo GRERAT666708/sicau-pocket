@@ -1,6 +1,15 @@
-import * as Haptics from 'expo-haptics';
-import React, { useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -9,14 +18,17 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { triggerHaptic } from '@/lib/haptics';
+import { computeMotionProfile, type MotionProfile } from '@/lib/motionProfile';
+import { useMotionPreset } from '@/lib/store';
+import type { MotionPreset } from '@/lib/types';
 
 /**
  * 动效基线（轻量统一 · Reanimated 4 UI 线程驱动）
  *
- * 设计原则：
- * - 只做「入场 / 反馈」两类，不做无意义循环动画，不遮挡内容；
- * - 一律尊重系统「减少动态效果」开关（iOS 辅助功能 / 安卓无障碍）；
- * - 时长控制在 140–280ms，延迟按阶梯排，最多叠 8 层，避免长列表拖沓。
+ * - 全局单例同步缓存系统「减少动态效果」状态，消除首帧等 Promise 时的微闪；
+ * - 统一读取 settings.motionPreset（灵动 / 标准 / 克制 / 关闭），与系统开关协同；
+ * - 所有按压反馈经由 lib/haptics.ts，遵循用户「震动反馈」预设。
  */
 export const DUR = {
   fast: 140,
@@ -25,101 +37,104 @@ export const DUR = {
 } as const;
 
 export const SPRING = {
-  /** 轻：用在指示器、图标这类小元素 */
   light: { damping: 20, stiffness: 260, mass: 0.6 },
-  /** 常规：卡片、按钮 */
   normal: { damping: 18, stiffness: 220, mass: 0.8 },
-  /** 按压回弹：干脆、不拖泥带水 */
   press: { damping: 22, stiffness: 360, mass: 0.7 },
 } as const;
 
-/**
- * 读取并监听系统「减少动态效果」开关。
- * 所有自定义动效组件共享这一个 Hook，确保无障碍体验一致。
- */
-export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
+/* ---------------- 单例同步缓存系统「减少动态效果」 ---------------- */
 
-  useEffect(() => {
-    let alive = true;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((enabled) => {
-        if (alive) setReduced(enabled);
-      });
-    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
-      if (alive) setReduced(enabled);
+let cachedReducedMotion = false;
+let reducedMotionInitialized = false;
+const reducedListeners = new Set<(val: boolean) => void>();
+
+function ensureReducedMotionListener() {
+  if (reducedMotionInitialized) return;
+  reducedMotionInitialized = true;
+  void AccessibilityInfo.isReduceMotionEnabled()
+    .catch(() => false)
+    .then((enabled) => {
+      cachedReducedMotion = Boolean(enabled);
+      reducedListeners.forEach((fn) => fn(cachedReducedMotion));
     });
+  AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
+    cachedReducedMotion = Boolean(enabled);
+    reducedListeners.forEach((fn) => fn(cachedReducedMotion));
+  });
+}
+
+export function useSystemReducedMotion(): boolean {
+  ensureReducedMotionListener();
+  const [reduced, setReduced] = useState(cachedReducedMotion);
+  useEffect(() => {
+    setReduced(cachedReducedMotion);
+    reducedListeners.add(setReduced);
     return () => {
-      alive = false;
-      sub?.remove?.();
+      reducedListeners.delete(setReduced);
     };
   }, []);
-
   return reduced;
 }
 
+/** 综合用户「动效风格」预设与系统「减少动态效果」开关的生效配置（轻量订阅，不牵连无关更新） */
+export function useMotionProfile(): MotionProfile {
+  const preset = useMotionPreset();
+  const systemReduced = useSystemReducedMotion();
+  return useMemo(() => computeMotionProfile(preset, systemReduced), [preset, systemReduced]);
+}
+
+/** 兼容现有调用方：用户选择关闭动效或系统开启减少动态效果时均为 true */
+export function useReducedMotion(): boolean {
+  return useMotionProfile().disabled;
+}
+
+/* ---------------- 入场动画 Reveal（零首帧等待闪烁） ---------------- */
+
 type RevealProps = {
   children: React.ReactNode;
-  /** 第几个出场，用于错峰；超过 8 之后不再叠加延迟 */
   index?: number;
-  /** 入场位移方向，默认从下方 12px 浮起 */
   offsetY?: number;
   offsetX?: number;
   style?: StyleProp<ViewStyle>;
 };
 
-/**
- * 入场动画容器：透明度 + 位移，挂载时播放一次。
- * 只在首帧后播放，避免与导航转场叠在一起显得乱。
- */
 export function Reveal({ children, index = 0, offsetY = 12, offsetX = 0, style }: RevealProps) {
-  const progress = useSharedValue(0);
+  const profile = useMotionProfile();
+  const progress = useSharedValue(profile.disabled ? 1 : 0);
 
   useEffect(() => {
-    let alive = true;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((isReduced) => {
-        if (!alive) return;
-        if (isReduced) {
-          progress.value = 1;
-          return;
-        }
-        const delay = Math.min(index, 8) * 45;
-        progress.value = withDelay(delay, withTiming(1, { duration: DUR.base, easing: Easing.out(Easing.cubic) }));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [index, progress]);
+    if (profile.disabled) {
+      progress.value = 1;
+      return;
+    }
+    const delay = Math.min(index, 8) * Math.round(42 * profile.durationScale);
+    const dur = Math.max(120, Math.round(DUR.base * profile.durationScale));
+    progress.value = withDelay(delay, withTiming(1, { duration: dur, easing: Easing.out(Easing.cubic) }));
+  }, [index, profile.disabled, profile.durationScale, progress]);
 
   const animated = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: (1 - progress.value) * offsetY }, { translateX: (1 - progress.value) * offsetX }],
+    transform: [
+      { translateY: (1 - progress.value) * offsetY * profile.offsetScale },
+      { translateX: (1 - progress.value) * offsetX * profile.offsetScale },
+    ],
   }));
 
   return <Animated.View style={[animated, style]}>{children}</Animated.View>;
 }
 
+/* ---------------- 弹性按压 PressScale ---------------- */
+
 type PressScaleProps = {
   children: React.ReactNode;
   onPress?: () => void;
   disabled?: boolean;
-  /** 按下时的缩放比例，默认 0.965 */
   scaleTo?: number;
-  /** 按下时是否触发轻触震动 */
   haptic?: boolean;
-  /** 外层容器样式（如 flex: 1） */
   style?: StyleProp<ViewStyle>;
-  /** 内部按钮外观样式 */
   contentStyle?: StyleProp<ViewStyle>;
 };
 
-/**
- * 通用弹性按压按钮：纯 Reanimated UI 线程驱动，零 setState 开销。
- * 开启系统「减少动态效果」时只保留轻微透明度变化，不做缩放位移。
- */
 export function PressScale({
   children,
   onPress,
@@ -129,7 +144,7 @@ export function PressScale({
   style,
   contentStyle,
 }: PressScaleProps) {
-  const reduced = useReducedMotion();
+  const profile = useMotionProfile();
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
 
@@ -140,18 +155,18 @@ export function PressScale({
 
   const handlePressIn = () => {
     if (disabled) return;
-    if (!reduced) scale.value = withSpring(scaleTo, SPRING.press);
-    opacity.value = withTiming(0.9, { duration: DUR.fast });
+    if (!profile.disabled) scale.value = withSpring(scaleTo, profile.springPress);
+    opacity.value = withTiming(0.88, { duration: Math.max(80, Math.round(DUR.fast * (profile.disabled ? 0.6 : profile.durationScale))) });
   };
 
   const handlePressOut = () => {
-    if (!reduced) scale.value = withSpring(1, SPRING.normal);
-    opacity.value = withTiming(1, { duration: DUR.fast });
+    if (!profile.disabled) scale.value = withSpring(1, profile.springNormal);
+    opacity.value = withTiming(1, { duration: Math.max(80, Math.round(DUR.fast * (profile.disabled ? 0.6 : profile.durationScale))) });
   };
 
   const handlePress = () => {
     if (disabled) return;
-    if (haptic) void Haptics.selectionAsync().catch(() => {});
+    if (haptic) triggerHaptic('selection');
     onPress?.();
   };
 
@@ -170,10 +185,8 @@ export function PressScale({
   );
 }
 
-/**
- * 平滑进度条：首次挂载从 0 展开，后续 progress 更新时丝滑过渡。
- * 用在「今天」页的「正在上课」进度条等需要柔和反馈的指标上。
- */
+/* ---------------- 平滑进度条 AnimatedProgressBar ---------------- */
+
 export function AnimatedProgressBar({
   progress,
   height = 6,
@@ -189,17 +202,18 @@ export function AnimatedProgressBar({
   radiusValue?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const reduced = useReducedMotion();
+  const profile = useMotionProfile();
   const clamped = Math.min(Math.max(progress, 0), 1);
-  const ratio = useSharedValue(reduced ? clamped : 0);
+  const ratio = useSharedValue(profile.disabled ? clamped : 0);
 
   useEffect(() => {
-    if (reduced) {
+    if (profile.disabled) {
       ratio.value = clamped;
       return;
     }
-    ratio.value = withTiming(clamped, { duration: DUR.slow, easing: Easing.out(Easing.cubic) });
-  }, [clamped, ratio, reduced]);
+    const dur = Math.max(120, Math.round(DUR.slow * profile.durationScale));
+    ratio.value = withTiming(clamped, { duration: dur, easing: Easing.out(Easing.cubic) });
+  }, [clamped, profile.disabled, profile.durationScale, ratio]);
 
   const fillStyle = useAnimatedStyle(() => ({
     width: `${Math.round(ratio.value * 1000) / 10}%`,
@@ -214,11 +228,220 @@ export function AnimatedProgressBar({
   );
 }
 
+/* ---------------- 退场内容冻结 Hook useFrozenValue ---------------- */
+
 /**
- * 给导航栈用的统一转场时长（Android 上系统默认偏慢，iOS 偏快，这里对齐到 220ms 左右）。
- * 仅作用于 expo-router 的 Stack options。
+ * 弹窗开始关闭后（active=false / value=null），AnimatedModalSheet 会继续保留子内容渲染 ~150ms 完成退场动画。
+ * 使用本 Hook 冻结最后一次有效数据，避免关窗瞬间出现内容清空、高度塌陷或条件分支反转闪烁。
  */
+export function useFrozenValue<T>(value: T, active: boolean): T {
+  const ref = useRef<T>(value);
+  if (active && value !== null && value !== undefined) {
+    ref.current = value;
+  }
+  return active ? value : ref.current;
+}
+
+/* ---------------- 统一弹性弹窗容器 AnimatedModalSheet ---------------- */
+
+/**
+ * 注意：退场动画期间子组件会保持挂载 ~150ms。
+ * 若内容依赖会被置空的状态（如 selectedItem / encoded），请配合 useFrozenValue() 冻结最后有效值。
+ */
+
+export function AnimatedModalSheet({
+  visible,
+  onClose,
+  placement = 'center',
+  backdropColor = 'rgba(8, 18, 14, 0.52)',
+  maxWidth = 460,
+  keyboardAvoiding = false,
+  backdropStyle,
+  cardStyle,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  placement?: 'center' | 'bottom';
+  backdropColor?: string;
+  maxWidth?: number;
+  keyboardAvoiding?: boolean;
+  backdropStyle?: StyleProp<ViewStyle>;
+  cardStyle?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const profile = useMotionProfile();
+  const [rendered, setRendered] = useState(visible);
+  const anim = useSharedValue(visible ? 1 : 0);
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wasVisibleRef = useRef(visible);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+
+  useEffect(() => {
+    const prevVisible = wasVisibleRef.current;
+    wasVisibleRef.current = visible;
+    if (prevVisible === visible) return;
+
+    if (exitTimer.current) {
+      clearTimeout(exitTimer.current);
+      exitTimer.current = null;
+    }
+    const p = profileRef.current;
+    if (visible) {
+      setRendered(true);
+      if (p.disabled) {
+        anim.value = 1;
+      } else {
+        anim.value = 0;
+        anim.value = withSpring(1, p.springNormal);
+      }
+    } else {
+      if (p.disabled) {
+        anim.value = 0;
+        setRendered(false);
+      } else {
+        const outDur = Math.max(110, Math.round(150 * p.durationScale));
+        anim.value = withTiming(0, { duration: outDur, easing: Easing.in(Easing.cubic) });
+        exitTimer.current = setTimeout(() => {
+          setRendered(false);
+          exitTimer.current = null;
+        }, outDur + 20);
+      }
+    }
+  }, [anim, visible]);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimer.current) {
+        clearTimeout(exitTimer.current);
+        exitTimer.current = null;
+      }
+    };
+  }, []);
+
+  const bgStyle = useAnimatedStyle(() => ({
+    opacity: anim.value,
+  }));
+
+  const contentStyle = useAnimatedStyle(() => {
+    const startY = placement === 'bottom' ? 28 : 18;
+    const startScale = profile.modalStartScale;
+    return {
+      opacity: profile.disabled ? anim.value : Math.min(1, anim.value * 1.4),
+      transform: [
+        { translateY: (1 - anim.value) * startY * profile.offsetScale },
+        { scale: profile.disabled ? 1 : startScale + (1 - startScale) * anim.value },
+      ],
+    };
+  });
+
+  if (!rendered) return null;
+
+  const inner = (
+    <View
+      style={[
+        {
+          flex: 1,
+          justifyContent: placement === 'bottom' ? 'flex-end' : 'center',
+          alignItems: placement === 'bottom' ? 'stretch' : 'center',
+        },
+        backdropStyle,
+      ]}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: backdropColor }, bgStyle]}
+      />
+      <Pressable onPress={onClose} style={StyleSheet.absoluteFill} />
+      <Animated.View
+        style={[
+          placement === 'center'
+            ? { width: '100%', maxWidth }
+            : { width: '100%', maxWidth: maxWidth < 900 ? maxWidth : undefined, alignSelf: 'center' },
+          cardStyle,
+          contentStyle,
+        ]}
+      >
+        <Pressable onPress={(e) => e.stopPropagation()} style={{ flexShrink: 1, maxHeight: '100%' }}>
+          {children}
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
+
+  return (
+    <Modal visible={rendered} transparent animationType="none" onRequestClose={onClose}>
+      {keyboardAvoiding ? (
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+          {inner}
+        </KeyboardAvoidingView>
+      ) : (
+        inner
+      )}
+    </Modal>
+  );
+}
+
+/* ---------------- 轻量数字/标题切换过渡 SwapText ---------------- */
+
+export function SwapText({
+  watchKey,
+  direction = 1,
+  style,
+  children,
+}: {
+  watchKey: string | number;
+  /** +1 从右/下微滑进入，-1 从左/上微滑进入 */
+  direction?: number;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const profile = useMotionProfile();
+  const prevKey = useRef(watchKey);
+  const anim = useSharedValue(1);
+
+  useEffect(() => {
+    if (prevKey.current === watchKey) return;
+    prevKey.current = watchKey;
+    if (profile.disabled) {
+      anim.value = 1;
+      return;
+    }
+    anim.value = 0;
+    if (profile.preset === 'lively') {
+      anim.value = withSpring(1, profile.springLight);
+    } else {
+      anim.value = withTiming(1, {
+        duration: Math.max(110, Math.round(170 * profile.durationScale)),
+        easing: Easing.out(Easing.cubic),
+      });
+    }
+  }, [anim, profile.disabled, profile.durationScale, profile.preset, profile.springLight, watchKey]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, 0.2 + 0.8 * anim.value),
+    transform: [
+      { translateX: (1 - anim.value) * (direction >= 0 ? 10 : -10) * profile.offsetScale },
+    ],
+  }));
+
+  return <Animated.View style={[style, animStyle]}>{children}</Animated.View>;
+}
+
+/** 根据动效预设生成导航栈转场配置（iOS 回归原生视差弹簧曲线） */
+export function stackTransitionFor(preset: MotionPreset | undefined, systemReduced: boolean) {
+  if (systemReduced || preset === 'off') {
+    return { animation: 'none' as const };
+  }
+  if (Platform.OS === 'android') {
+    const dur = preset === 'calm' ? 160 : preset === 'lively' ? 240 : DUR.base;
+    return { animation: 'slide_from_right' as const, animationDuration: dur };
+  }
+  return { animation: 'default' as const };
+}
+
 export const stackTransition = Platform.select({
   android: { animation: 'slide_from_right' as const, animationDuration: DUR.base },
-  default: { animation: 'slide_from_right' as const },
+  default: { animation: 'default' as const },
 });

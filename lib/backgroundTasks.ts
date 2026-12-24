@@ -1,6 +1,8 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
+import { AppState } from 'react-native';
 
+import { shanghaiDateParts } from '@/lib/date';
 import { hydrate, getState, subscribe } from '@/lib/store';
 import { getExams, hydrateExams, subscribeExams } from '@/lib/exams';
 import { syncWidget } from '@/lib/widgetSync';
@@ -70,19 +72,25 @@ export function startReminderSync(): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let lastSignature = '';
 
-  const run = () => {
+  const run = (force = false) => {
     const { courses, settings } = getState();
     const exams = getExams().items;
+    const todayIso = shanghaiDateParts().iso;
     const signature = JSON.stringify({
-      n: courses.length,
-      ids: courses.map((c) => `${c.id}:${c.slots.length}`).join(','),
-      en: exams.length,
-      eids: exams.map((e) => e.id).join(','),
+      todayIso,
+      courses: courses.map((c) => ({
+        id: c.id,
+        n: c.name,
+        r: c.room ?? '',
+        t: c.teacher ?? '',
+        s: c.slots.map((s) => `${s.day}:${s.start}-${s.end}:${s.weeks.join(',')}:${s.room ?? ''}`),
+      })),
+      exams: exams.map((e) => `${e.id}:${e.time}:${e.location ?? ''}:${e.seat ?? ''}`),
       on: settings.classReminder === true,
       lead: settings.classReminderLead,
       start: settings.termStart,
     });
-    if (signature === lastSignature) return;
+    if (!force && signature === lastSignature) return;
     lastSignature = signature;
     void syncClassReminders(courses, settings, { exams });
   };
@@ -90,13 +98,17 @@ export function startReminderSync(): () => void {
   run();
   const debounce = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(run, 1200);
+    timer = setTimeout(() => run(false), 1200);
   };
   const unsubscribeStore = subscribe(debounce);
   const unsubscribeExams = subscribeExams(debounce);
+  const appSub = AppState.addEventListener('change', (next) => {
+    if (next === 'active') run(false);
+  });
   return () => {
     if (timer) clearTimeout(timer);
     unsubscribeStore();
     unsubscribeExams();
+    appSub.remove();
   };
 }

@@ -1,3 +1,4 @@
+import { addDays, isValidISODate, teachingMonday } from './date';
 import { parseExamWindow, type ExamItem } from './exams';
 import { periodEnd, periodStart } from './periods';
 import type { Course } from './types';
@@ -32,10 +33,21 @@ function pad2(n: number): string {
 }
 
 function parseTermStart(input: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.trim());
-  if (!m) return null;
-  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const iso = teachingMonday(input.trim());
+  if (!isValidISODate(iso)) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function sanitizeUidPart(input: string): string {
+  const safe = input.replace(/[^A-Za-z0-9._-]/g, '');
+  if (safe) return safe.slice(0, 64);
+  let hash = 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash = (hash * 31 + input.charCodeAt(i)) >>> 0;
+  }
+  return hash.toString(36);
 }
 
 /** 本地时间（当天第几分钟）→ 20260907T081000（带 TZID 的浮动写法，配合 VTIMEZONE 使用） */
@@ -160,7 +172,7 @@ export function buildIcs(options: IcsOptions): string {
         const room = slot.room ?? course.room ?? '';
         for (const run of weekRuns(slot.weeks)) {
           const dayOffset = (run.first - 1) * 7 + (slot.day - 1);
-          const day = new Date(start.getTime() + dayOffset * DAY_MS);
+          const day = addDays(start, dayOffset);
           const begin = stamp(day, periodStart(slot.start));
           const end = stamp(day, periodEnd(slot.end));
           const detail = [
@@ -216,7 +228,7 @@ export function buildIcs(options: IcsOptions): string {
       .join('\n');
     lines.push(
       'BEGIN:VEVENT',
-      `UID:sicau-pocket-exam-${escapeText(exam.id)}@sicau-pocket`,
+      `UID:sicau-pocket-exam-${sanitizeUidPart(exam.id)}@sicau-pocket`,
       `DTSTAMP:${examStamp}`,
       `DTSTART;TZID=${TZID}:${stamp(examDate, win.startMinutes)}`,
       `DTEND;TZID=${TZID}:${stamp(examDate, win.endMinutes)}`,

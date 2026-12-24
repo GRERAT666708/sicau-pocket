@@ -40,10 +40,18 @@ async function api(path, init = {}) {
 }
 
 /** git ls-files：只推被 git 跟踪的文件（自动尊重 .gitignore，不会把 node_modules / Pods 推上去） */
-const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 })
+const fileEntries = execFileSync('git', ['ls-files', '-s', '-z'], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 })
   .toString('utf8')
   .split('\0')
-  .filter(Boolean);
+  .filter(Boolean)
+  .map((line) => {
+    const tab = line.indexOf('\t');
+    const mode = line.slice(0, line.indexOf(' '));
+    const path = line.slice(tab + 1);
+    return { mode: mode === '100755' ? '100755' : '100644', path };
+  });
+const fileModes = new Map(fileEntries.map((e) => [e.path, e.mode]));
+const files = fileEntries.map((e) => e.path);
 
 const ref = await api(`/repos/${REPO}/git/ref/heads/${BRANCH}`);
 const headSha = ref.object.sha;
@@ -58,7 +66,9 @@ function assetName() {
 
 const remoteTree = await api(`/repos/${REPO}/git/trees/${head.tree.sha}?recursive=1`);
 const remote = new Map();
-for (const entry of remoteTree.tree ?? []) if (entry.type === 'blob') remote.set(entry.path, entry.sha);
+for (const entry of remoteTree.tree ?? []) {
+  if (entry.type === 'blob') remote.set(entry.path, { sha: entry.sha, mode: entry.mode || '100644' });
+}
 
 /** 与 `git hash-object` 一样的 blob sha：sha1("blob <len>\0" + content) */
 function gitBlobSha(buf) {
@@ -73,14 +83,16 @@ for (const rel of files) {
   // token 没有 workflow scope 时写 .github/workflows 会被 GitHub 报 404，先跳过
   if (rel.startsWith('.github/workflows/')) continue;
   const buf = readFileSync(join(ROOT, rel));
-  if (remote.get(rel) === gitBlobSha(buf)) continue; // 没变：base_tree 里已经带着
+  const mode = fileModes.get(rel) || '100644';
+  const prev = remote.get(rel);
+  if (prev && prev.sha === gitBlobSha(buf) && prev.mode === mode) continue; // 内容与可执行位都没变
   const blob = await api(`/repos/${REPO}/git/blobs`, {
     method: 'POST',
     body: JSON.stringify({ content: buf.toString('base64'), encoding: 'base64' }),
   }).catch((err) => {
     throw new Error(`${rel}（${(buf.length / 1024 / 1024).toFixed(1)}MB）上传失败：${err.message}`);
   });
-  tree.push({ path: rel, mode: '100644', type: 'blob', sha: blob.sha });
+  tree.push({ path: rel, mode, type: 'blob', sha: blob.sha });
   process.stdout.write('.');
 }
 

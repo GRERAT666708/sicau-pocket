@@ -12,6 +12,7 @@ import {
   buildingsOf,
   getClassroomStore,
   autoSyncIfStale,
+  hydrateClassrooms,
   isFresh,
   periodsOfGroup,
   roomsOf,
@@ -118,6 +119,11 @@ function Classroom() {
     if (!buildings.includes(building)) setBuilding(buildings[0]);
   }, [buildings, building]);
 
+  // 懒加载本地教室缓存，降低冷启动 IO
+  React.useEffect(() => {
+    void hydrateClassrooms().catch(() => {});
+  }, []);
+
   // 前台自动补数据：进页面 + 从后台切回来时检查过期（iOS 后台任务不准时，就用「打开就补」）
   React.useEffect(() => {
     let cancelled = false;
@@ -139,7 +145,7 @@ function Classroom() {
 
   const rooms = useMemo(() => roomsOf(data, campus, building), [data, campus, building]);
   const g = PERIOD_GROUPS[group];
-  const periods = periodsOfGroup(g.from, g.to);
+  const periods = useMemo(() => periodsOfGroup(g.from, g.to), [g.from, g.to]);
   const week = currentWeek(settings);
   const day = new Date().getDay() || 7;
 

@@ -39,6 +39,7 @@ export function daysBetween(a: Date, b: Date): number {
 
 export function weekNumber(termStart: string, date: Date): number {
   const startIso = teachingMonday(termStart);
+  if (!isValidISODate(startIso)) return 1;
   const start = parseISO(startIso);
   const target = parseISO(shanghaiDateParts(date).iso);
   return Math.floor(daysBetween(start, mondayOf(target)) / 7) + 1;
@@ -109,11 +110,12 @@ export function parseWeeks(text: string): number[] {
     if (!part) continue;
     const m = part.match(/^(\d+)\s*[-~至]\s*(\d+)$/);
     if (m) {
-      const a = Number(m[1]);
-      const b = Number(m[2]);
+      const a = Math.max(1, Math.min(30, Number(m[1])));
+      const b = Math.max(1, Math.min(30, Number(m[2])));
       for (let i = Math.min(a, b); i <= Math.max(a, b); i++) result.add(i);
     } else if (/^\d+$/.test(part)) {
-      result.add(Number(part));
+      const n = Number(part);
+      if (n >= 1 && n <= 30) result.add(n);
     }
   }
   let arr = [...result].sort((a, b) => a - b);
@@ -186,6 +188,12 @@ export function shanghaiDateParts(date: Date = new Date()): {
     weekday,
     iso: `${year}-${`${month}`.padStart(2, '0')}-${`${day}`.padStart(2, '0')}`,
   };
+}
+
+/** 上海时区（UTC+8）当天的分钟数（0–1439） */
+export function shanghaiNowMinutes(date: Date = new Date()): number {
+  const shifted = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+  return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
 }
 
 /**

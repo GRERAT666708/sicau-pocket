@@ -4,7 +4,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 H="${SICAU_HOME:-$ROOT/.home}"
-KEYCHAIN="${SICAU_KEYCHAIN:-/tmp/sicau-signing.keychain-db}"
+KEYCHAIN="${SICAU_KEYCHAIN:-$HOME/Library/Keychains/login.keychain-db}"
 PROFILE_NAME="${SICAU_PROFILE:-SICAU Pocket AppStore}"
 WIDGET_BUNDLE="io.github.grerat666708.sicaupocket.widget"
 WIDGET_PROFILE_NAME="${SICAU_WIDGET_PROFILE:-SICAU Widget AppStore}"
@@ -27,7 +27,9 @@ xcodebuild -workspace app.xcworkspace -scheme app -configuration Release \
   OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" archive
 
 echo "==> export ipa"
-cat > /tmp/ExportOptions.plist <<PL
+EXPORT_PLIST="$(mktemp -t sicau-export-options.XXXXXX.plist)"
+trap 'rm -f "$EXPORT_PLIST"' EXIT
+cat > "$EXPORT_PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -44,13 +46,14 @@ cat > /tmp/ExportOptions.plist <<PL
 PL
 mkdir -p "$H/build/export"
 xcodebuild -exportArchive -archivePath "$H/build/app.xcarchive" -exportPath "$H/build/export" \
-  -exportOptionsPlist /tmp/ExportOptions.plist \
+  -exportOptionsPlist "$EXPORT_PLIST" \
   OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN"
 
 ls -lh "$H/build/export/app.ipa"
 ACTUAL="$(unzip -p "$H/build/export/app.ipa" Payload/app.app/Info.plist | plutil -extract CFBundleVersion raw -o - - 2>/dev/null || true)"
-echo "==> ipa CFBundleVersion=$ACTUAL (expect $BUILD_NUM)"
-if [ "$ACTUAL" != "$BUILD_NUM" ]; then echo "ERROR: build number mismatch, abort"; exit 3; fi
+ACTUAL_SHORT="$(unzip -p "$H/build/export/app.ipa" Payload/app.app/Info.plist | plutil -extract CFBundleShortVersionString raw -o - - 2>/dev/null || true)"
+echo "==> ipa CFBundleShortVersionString=$ACTUAL_SHORT (expect $VERSION) CFBundleVersion=$ACTUAL (expect $BUILD_NUM)"
+if [ "$ACTUAL" != "$BUILD_NUM" ] || [ "$ACTUAL_SHORT" != "$VERSION" ]; then echo "ERROR: version/build number mismatch, abort"; exit 3; fi
 
 # 小组件资源体检：WidgetKit 归档时对图片有像素上限（约小组件尺寸的 2 倍：
 # medium 756.8×328，面积 ≈248230）。超了的话 archive / export / 上传都不会报错，

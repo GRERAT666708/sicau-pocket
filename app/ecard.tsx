@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -170,6 +171,27 @@ export default function EcardScreen() {
     };
   }, [params.openid]);
 
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const commitBinding = useCallback((next: EcardBinding | null) => {
+    bindingRef.current = next;
+    setBinding(next);
+  }, []);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active' && pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    });
+    return () => {
+      sub.remove();
+      if (pollRef.current) clearInterval(pollRef.current);
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
+
   const bind = useCallback(async () => {
     const openid = parseOpenid(input);
     if (!openid) {
@@ -178,10 +200,10 @@ export default function EcardScreen() {
     }
     setError(null);
     const next = await saveEcard({ openid });
-    setBinding(next);
+    commitBinding(next);
     setInput('');
     setReloadKey((k) => k + 1);
-  }, [input]);
+  }, [commitBinding, input]);
 
   const onMessage = useCallback(
     (event: any) => {
@@ -207,7 +229,7 @@ export default function EcardScreen() {
             savedAt: Date.now(),
           },
         })
-          .then((next) => setBinding(next))
+          .then((next) => commitBinding(next))
           .catch(() => {});
         return;
       }
@@ -226,26 +248,29 @@ export default function EcardScreen() {
         if (m) {
           const elecBalance = m[1];
           saveEcard({ openid: b0.openid, elecBalance, elecUpdatedAt: Date.now() })
-            .then((next) => setBinding(next))
+            .then((next) => commitBinding(next))
             .catch(() => {});
         }
         return;
       }
       if (payload.type === 'text' && payload.text) {
         const parsed = parseEcardInfo(payload.text);
-        if (parsed.name) actions.updateSettings({ userName: parsed.name });
+        if (parsed.name) actions.backfillProfile({ name: parsed.name });
         if (parsed.name || parsed.studentId || parsed.balance) {
           setInfo((prev) => {
             const merged = { ...prev, ...parsed };
-            if (binding) {
-              saveEcard({ openid: binding.openid, ...merged }).catch(() => {});
+            const cur = bindingRef.current;
+            if (cur) {
+              saveEcard({ openid: cur.openid, ...merged })
+                .then((next) => commitBinding(next))
+                .catch(() => {});
             }
             return merged;
           });
         }
       }
     },
-    [],
+    [commitBinding],
   );
 
   const changeRoom = useCallback(async () => {
@@ -257,20 +282,24 @@ export default function EcardScreen() {
     setRoomLabel(null);
     const next = await clearEcardRoom(b.openid);
     if (next) {
-      bindingRef.current = next;
-      setBinding(next);
+      commitBinding(next);
     }
     // 回到一卡通首页（保住会话），用户再点「充宿舍电费」进去选新房
     setShowElepay(false);
     setRoomDirty(true);
     setReloadKey((k) => k + 1);
-  }, []);
+  }, [commitBinding]);
 
   const unbind = useCallback(async () => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
     await clearEcard();
-    setBinding(null);
+    commitBinding(null);
+    setRoomLabel(null);
+    setRoomDirty(false);
+    setShowElepay(false);
     setInfo({});
-  }, []);
+  }, [commitBinding]);
 
   const header = (
     <View style={{ paddingTop: insets.top + 8, paddingHorizontal: spacing.lg }}>
@@ -463,7 +492,8 @@ export default function EcardScreen() {
                 pendingElepayRef.current = false;
                 setShowElepay(true);
                 const target = JSON.stringify(elepayUrl(binding.openid));
-                setTimeout(() => {
+                if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+                redirectTimerRef.current = setTimeout(() => {
                   try {
                     webRef.current?.injectJavaScript?.(`window.location.href = ${target}; true;`);
                   } catch {}
@@ -474,19 +504,29 @@ export default function EcardScreen() {
                 if (binding.room?.roomid) {
                   webRef.current?.injectJavaScript?.(autofillRoomJs(binding.room));
                 }
-                // 选房间是异步加载的：每隔 3 秒把「房间 + 电费余额」各抓一次，30 秒后停
-                clearInterval(pollRef.current as any);
+                // 选房间是异步加载的：每隔 3 秒把「房间 + 电费余额」各抓一次，30 秒后停（10 次）
+                if (pollRef.current) clearInterval(pollRef.current);
                 let tries = 0;
                 pollRef.current = setInterval(() => {
+                  if (AppState.currentState && AppState.currentState !== 'active') {
+                    if (pollRef.current) clearInterval(pollRef.current);
+                    pollRef.current = null;
+                    return;
+                  }
                   tries += 1;
                   try {
                     webRef.current?.injectJavaScript?.(CAPTURE_ROOM_JS);
                     webRef.current?.injectJavaScript?.(CAPTURE_ELEC_JS);
                   } catch {}
-                  if (tries >= 100) clearInterval(pollRef.current as any);
+                  if (tries >= 10) {
+                    if (pollRef.current) clearInterval(pollRef.current);
+                    pollRef.current = null;
+                    return;
+                  }
                   const bb = bindingRef.current;
                   if (bb?.room?.roomid && bb?.elecBalance) {
-                    clearInterval(pollRef.current as any);
+                    if (pollRef.current) clearInterval(pollRef.current);
+                    pollRef.current = null;
                   }
                 }, 3000) as any;
               }

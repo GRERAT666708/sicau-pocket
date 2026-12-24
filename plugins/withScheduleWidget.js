@@ -73,7 +73,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
 
     val file = File(context.filesDir, "widget.json")
     if (!file.exists()) {
-      views.setTextViewText(R.id.widget_date, "川农口袋")
+      views.setTextViewText(R.id.widget_date, "泥龙课表")
       views.setTextViewText(ROW_NAMES[0], "打开 App 同步一次课表")
       views.setTextViewText(ROW_DETAILS[0], "之后这里显示今天的课")
       for (i in 1..5) views.setViewVisibility(ROWS[i], View.GONE)
@@ -132,9 +132,12 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
       views.setTextViewText(R.id.widget_more, footerText)
       views
     } catch (e: Exception) {
-      views.setTextViewText(R.id.widget_date, "川农口袋")
+      views.setTextViewText(R.id.widget_date, "泥龙课表")
+      views.setViewVisibility(ROWS[0], View.VISIBLE)
       views.setTextViewText(ROW_NAMES[0], "数据读取失败")
       views.setTextViewText(ROW_DETAILS[0], "打开 App 再同步一次")
+      for (i in 1..5) views.setViewVisibility(ROWS[i], View.GONE)
+      views.setTextViewText(R.id.widget_more, "")
       views
     }
   }
@@ -202,7 +205,7 @@ class ScheduleWidgetSmallProvider : AppWidgetProvider() {
 
     val file = File(context.filesDir, "widget.json")
     if (!file.exists()) {
-      views.setTextViewText(R.id.widget_small_date, "川农口袋")
+      views.setTextViewText(R.id.widget_small_date, "泥龙课表")
       views.setTextViewText(R.id.widget_small_more, "")
       views.setTextViewText(R.id.widget_small_state, "打开 App 同步一次课表")
       setRowsVisible(views, 0)
@@ -888,9 +891,9 @@ const COLORS_LIGHT = `<?xml version="1.0" encoding="utf-8"?>
   <color name="widget_stroke">#E3EFE6</color>
   <color name="widget_pill_bg">#DCF2E4</color>
   <color name="widget_primary">#0E7A43</color>
-  <color name="widget_detail">#7C8B80</color>
-  <color name="widget_muted">#9AA79E</color>
-  <color name="widget_subtle">#8A998F</color>
+  <color name="widget_detail">#4E5E54</color>
+  <color name="widget_muted">#5E6E64</color>
+  <color name="widget_subtle">#55665B</color>
 </resources>
 `;
 
@@ -908,8 +911,8 @@ const COLORS_NIGHT = `<?xml version="1.0" encoding="utf-8"?>
 
 const STRINGS = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="widget_description">今日课表：第几周、前 3 节的时间 / 课程 / 教室</string>
-  <string name="widget_description_small">今天的课表：最多 3 门课的时间与课程名</string>
+  <string name="widget_description">泥龙课表今日课程：第几周、课程时间 / 名称 / 教室</string>
+  <string name="widget_description_small">泥龙课表（小）：今天的课表时间与课程名</string>
 </resources>
 `;
 
@@ -938,11 +941,11 @@ function withWidgetManifest(config) {
     app.receiver = app.receiver || [];
     const has = (name) => app.receiver.some((r) => r.$ && r.$['android:name'] === name);
     if (!has('.widget.ScheduleWidgetProvider')) {
-      app.receiver.push(receiver('.widget.ScheduleWidgetProvider', '川农课表', '@xml/schedule_widget_info'));
+      app.receiver.push(receiver('.widget.ScheduleWidgetProvider', '泥龙课表', '@xml/schedule_widget_info'));
     }
     if (!has('.widget.ScheduleWidgetSmallProvider')) {
       app.receiver.push(
-        receiver('.widget.ScheduleWidgetSmallProvider', '川农课表（小）', '@xml/schedule_widget_small_info')
+        receiver('.widget.ScheduleWidgetSmallProvider', '泥龙课表（小）', '@xml/schedule_widget_small_info')
       );
     }
     return cfg;
@@ -972,7 +975,7 @@ function withWidgetSources(config) {
 
       // 顶部淡淡的校徽水印：把 assets 里的 emblem 复制成 drawable
       try {
-        const src = path.join(cfg.modRequest.projectRoot, 'assets/images/emblem-green.png');
+        const src = path.join(cfg.modRequest.projectRoot, 'assets/images/emblem-widget.png');
         const dst = path.join(res, 'drawable/widget_emblem.png');
         if (fs.existsSync(src)) {
           fs.mkdirSync(path.dirname(dst), { recursive: true });
