@@ -1,12 +1,10 @@
 /* 青禾小站官网 · 交互脚本（无第三方依赖） */
 (function () {
-  var APK = '/apk/sicau-pocket-latest.apk';
-
   // 页脚年份
   var y = document.getElementById('year');
   if (y) y.textContent = new Date().getFullYear();
 
-  // 平台判断：安卓直接给下载，iPhone / iPad 主按钮切到 TestFlight 内测引导
+  // 平台判断：仅 Android 显示安卓下载提示；iPhone / iPad 主按钮切到 TestFlight 内测引导
   var ua = navigator.userAgent || '';
   var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var isAndroid = /Android/i.test(ua);
@@ -14,7 +12,7 @@
   var iosHint = document.getElementById('ios-hint');
   var androidHint = document.getElementById('android-hint');
   if (isIOS && iosHint) iosHint.hidden = false;
-  if (!isIOS && androidHint) androidHint.hidden = false;
+  if (isAndroid && androidHint) androidHint.hidden = false;
   if (isIOS) {
     var h = document.getElementById('hero-dl');
     if (h) {
@@ -112,7 +110,7 @@
   var toc = document.querySelectorAll('.toc a');
   if (toc.length && 'IntersectionObserver' in window) {
     var heads = document.querySelectorAll('.doc h2[id]');
-    var io = new IntersectionObserver(function (entries) {
+    var tocIo = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (!e.isIntersecting) return;
         toc.forEach(function (a) {
@@ -120,7 +118,7 @@
         });
       });
     }, { rootMargin: '-20% 0px -70% 0px' });
-    heads.forEach(function (h) { io.observe(h); });
+    heads.forEach(function (h) { tocIo.observe(h); });
   }
 
   // ---------- 动效：A 入场 / B 导航收窄（E 在 CSS 里） ----------
@@ -174,14 +172,14 @@
     });
 
     if (watch.length) {
-      var io = new IntersectionObserver(function (entries) {
+      var revealIo = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
           if (!entry.isIntersecting) return;
           entry.target.classList.add('rv-in');
-          io.unobserve(entry.target);
+          revealIo.unobserve(entry.target);
         });
       }, { rootMargin: '0px 0px -6% 0px', threshold: 0.1 });
-      watch.forEach(function (el) { io.observe(el); });
+      watch.forEach(function (el) { revealIo.observe(el); });
     }
   }
 
@@ -214,11 +212,21 @@
     var activeIdx = 0;
     var lastFocused = null;
 
+    var getBestSrc = function (el) {
+      if (el.currentSrc) return el.currentSrc;
+      var pic = el.closest('picture');
+      if (pic) {
+        var srcEl = pic.querySelector('source[type="image/webp"]');
+        if (srcEl && srcEl.srcset) return srcEl.srcset.split(',')[0].trim().split(' ')[0];
+      }
+      return el.getAttribute('src') || '';
+    };
+
     var preloadAt = function (idx) {
       if (activeList.length <= 1) return;
       var el = activeList[(idx + activeList.length) % activeList.length];
       if (!el) return;
-      var src = el.currentSrc || el.getAttribute('data-webp') || el.src;
+      var src = getBestSrc(el);
       if (src) {
         var pre = new Image();
         pre.src = src;
@@ -228,7 +236,7 @@
     var renderLb = function () {
       var el = activeList[activeIdx];
       if (!el) return;
-      lbImg.src = el.currentSrc || el.src;
+      lbImg.src = getBestSrc(el);
       var fig = el.closest('figure');
       var capEl = fig ? fig.querySelector('figcaption') : null;
       var label = el.getAttribute('data-caption') || (capEl ? capEl.textContent : '') || el.alt || '';
@@ -241,7 +249,13 @@
       preloadAt(activeIdx - 1);
     };
 
+    var closeTimer = null;
+
     var openLb = function (trigger) {
+      if (closeTimer) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
       var group = trigger.getAttribute('data-gallery') || '';
       activeList = group
         ? lbTriggers.filter(function (item) { return item.getAttribute('data-gallery') === group; })
@@ -251,15 +265,22 @@
       renderLb();
       lb.hidden = false;
       document.body.classList.add('lb-lock');
-      requestAnimationFrame(function () { lb.classList.add('is-open'); });
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { lb.classList.add('is-open'); });
+      });
       lbClose.focus();
     };
 
     var closeLb = function () {
       lb.classList.remove('is-open');
       document.body.classList.remove('lb-lock');
-      setTimeout(function () {
-        if (!lb.classList.contains('is-open')) lb.hidden = true;
+      if (closeTimer) clearTimeout(closeTimer);
+      closeTimer = setTimeout(function () {
+        if (!lb.classList.contains('is-open')) {
+          lb.hidden = true;
+          lbImg.removeAttribute('src');
+        }
+        closeTimer = null;
       }, 200);
       if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
     };
