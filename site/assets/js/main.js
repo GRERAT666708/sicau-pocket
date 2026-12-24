@@ -6,7 +6,7 @@
   var y = document.getElementById('year');
   if (y) y.textContent = new Date().getFullYear();
 
-  // 平台判断：安卓直接给下载，iOS 提示暂未上架
+  // 平台判断：安卓直接给下载，iPhone / iPad 主按钮切到 TestFlight 内测引导
   var ua = navigator.userAgent || '';
   var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var isAndroid = /Android/i.test(ua);
@@ -15,11 +15,16 @@
   var androidHint = document.getElementById('android-hint');
   if (isIOS && iosHint) iosHint.hidden = false;
   if (!isIOS && androidHint) androidHint.hidden = false;
-  if (isIOS && iosHint) {
+  if (isIOS) {
     var h = document.getElementById('hero-dl');
     if (h) {
-      h.setAttribute('href', '#ios');
+      var onDownloadPage = /\/download\.html$/.test(location.pathname);
+      h.setAttribute('href', onDownloadPage ? '#ios-dl' : '/download.html#ios-dl');
       h.removeAttribute('download');
+      h.removeAttribute('data-dl');
+      h.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>' +
+        'iOS / iPad 内测（TestFlight）';
     }
   }
 
@@ -50,8 +55,32 @@
           el.textContent = '约 ' + Math.round(v.size / 1048576) + ' MB';
         });
       }
+      // 自动填充安装包 SHA-256 / MD5 校验值（download.html）
+      var setChecksum = function (id, val) {
+        var el = document.getElementById(id);
+        if (el && val) el.textContent = val;
+      };
+      setChecksum('verify-version', 'v' + v.version + (v.versionCode ? ' (' + v.versionCode + ')' : ''));
+      setChecksum('verify-size', v.size ? v.size.toLocaleString('en-US') + ' 字节（约 ' + Math.round(v.size / 1048576) + ' MB）' : '');
+      setChecksum('verify-sha256', v.sha256);
+      setChecksum('verify-md5', v.md5);
+      setChecksum('verify-date', v.releasedAt);
     })
     .catch(function () { /* 拿不到版本号就用 latest 兜底 */ });
+
+  // 通用一键复制按钮（校验值等）
+  document.querySelectorAll('[data-copy-target]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var target = document.getElementById(btn.getAttribute('data-copy-target'));
+      var val = target ? target.textContent.trim() : '';
+      if (!val || val === '加载中…' || !navigator.clipboard) return;
+      var oldLabel = btn.textContent;
+      navigator.clipboard.writeText(val).then(function () {
+        btn.textContent = '已复制';
+        setTimeout(function () { btn.textContent = oldLabel; }, 1600);
+      });
+    });
+  });
 
   // 下载计数只在本地提示，不做任何埋点
   document.querySelectorAll('[data-dl]').forEach(function (el) {
@@ -185,6 +214,17 @@
     var activeIdx = 0;
     var lastFocused = null;
 
+    var preloadAt = function (idx) {
+      if (activeList.length <= 1) return;
+      var el = activeList[(idx + activeList.length) % activeList.length];
+      if (!el) return;
+      var src = el.currentSrc || el.getAttribute('data-webp') || el.src;
+      if (src) {
+        var pre = new Image();
+        pre.src = src;
+      }
+    };
+
     var renderLb = function () {
       var el = activeList[activeIdx];
       if (!el) return;
@@ -197,6 +237,8 @@
       var single = activeList.length <= 1;
       lbPrev.hidden = single;
       lbNext.hidden = single;
+      preloadAt(activeIdx + 1);
+      preloadAt(activeIdx - 1);
     };
 
     var openLb = function (trigger) {
@@ -251,6 +293,22 @@
       else if (e.key === 'ArrowLeft') stepLb(-1);
       else if (e.key === 'ArrowRight') stepLb(1);
     });
+    // 移动端左右滑动切图
+    var touchStartX = 0;
+    var touchStartY = 0;
+    lb.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    lb.addEventListener('touchend', function (e) {
+      if (activeList.length <= 1 || !e.changedTouches.length) return;
+      var dx = e.changedTouches[0].clientX - touchStartX;
+      var dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        stepLb(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
   }
 })();
 

@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://sicau-pocket.com/download.html">
 <meta name="theme-color" content="#176b47">
 <link rel="icon" href="/assets/img/icon.png?v=20261130">
-<link rel="stylesheet" href="/assets/css/style.css?v=20261223">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261224">
 </head>
 <body>
 
@@ -112,7 +112,31 @@
   </div>
 
   <h2 id="verify">安装包核对</h2>
-  <p>如果你在意来源，可以在手机上用任意文件管理器查看 APK 的签名信息，或对照 GitHub 上的源码自行构建：<a href="https://github.com/GRERAT666708/sicau-pocket" rel="noopener" target="_blank">GRERAT666708/sicau-pocket</a>。包名为 <code>io.github.grerat666708.sicaupocket</code>。</p>
+  <p>如果你在意来源，可以在电脑或手机上核对下方校验值（自动同步自 <code>/app/version.json</code>），或对照 GitHub 源码自行构建：<a href="https://github.com/GRERAT666708/sicau-pocket" rel="noopener" target="_blank">GRERAT666708/sicau-pocket</a>。包名为 <code>io.github.grerat666708.sicaupocket</code>。</p>
+  <div class="verify-card">
+    <div class="verify-grid">
+      <div class="verify-row">
+        <span class="verify-label">版本</span>
+        <span class="verify-val"><code id="verify-version">v0.12.0 (61)</code> · <span id="verify-date">2026-12-23</span></span>
+        <span></span>
+      </div>
+      <div class="verify-row">
+        <span class="verify-label">大小</span>
+        <span class="verify-val"><code id="verify-size">37,896,823 字节（约 36 MB）</code></span>
+        <span></span>
+      </div>
+      <div class="verify-row">
+        <span class="verify-label">SHA-256</span>
+        <span class="verify-val"><code id="verify-sha256">42fe58cd7e8998e17b945dc33c8455c5219ca6211e4dfa847d5ce32ee9df1244</code></span>
+        <button type="button" class="verify-copy" data-copy-target="verify-sha256">复制</button>
+      </div>
+      <div class="verify-row">
+        <span class="verify-label">MD5</span>
+        <span class="verify-val"><code id="verify-md5">a36c234fa9353cb4d01e8ec6cde41d46</code></span>
+        <button type="button" class="verify-copy" data-copy-target="verify-md5">复制</button>
+      </div>
+    </div>
+  </div>
 
   <h2 id="ios-dl">iOS 版本（TestFlight 内测）</h2>
   <div class="ios-card">
@@ -147,6 +171,6 @@
   </div>
 </footer>
 
-<script src="/assets/js/main.js?v=20261223" defer></script>
+<script src="/assets/js/main.js?v=20261224" defer></script>
 </body>
 </html>

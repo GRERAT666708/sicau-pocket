@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>常见问题 · 青禾小站</title>
-<meta name="description" content="青禾小站常见问题（站内 App 为泥龙课表）：怎么导入课表、为什么没有 iOS 版、数据会不会丢、电费余额怎么来、空闲教室准不准。">
+<meta name="description" content="青禾小站常见问题（站内 App 为泥龙课表）：怎么导入课表、iPhone 与 iPad 通用 TestFlight 内测、桌面小组件、数据隐私、电费余额与空闲教室说明。">
 <link rel="canonical" href="https://sicau-pocket.com/faq.html">
 <meta name="theme-color" content="#176b47">
 <link rel="icon" href="/assets/img/icon.png?v=20261130">
-<link rel="stylesheet" href="/assets/css/style.css?v=20261223">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261224">
 </head>
 <body>
 
@@ -34,7 +34,7 @@
     <a href="#timetable">课表相关</a>
     <a href="#data">数据与隐私</a>
     <a href="#features-q">功能相关</a>
-    <a href="#ios">iOS 版本</a>
+    <a href="#ios">iOS / iPad</a>
     <a href="#other">其他</a>
   </nav>
 
@@ -72,7 +72,7 @@
   <details class="faq"><summary>宿舍电费余额怎么来的？为什么点进去是学校的页面？</summary>
     <div class="faq-body"><p>电费充值在一卡通（智慧川农）的 H5 里，App 没有官方接口，所以做法是：你把微信里的一卡通链接（带 <code>openid</code>）粘贴绑定一次，之后 App 用内置浏览器打开学校的电费页，读出你选过的房间与余额显示在主页。充值仍在学校的页面里完成。选错宿舍可以在校园卡页点「重新选宿舍」清掉重选。</p></div></details>
   <details class="faq"><summary>桌面小组件怎么加？</summary>
-    <div class="faq-body"><p>长按桌面空白处 → 小组件 → 找到「泥龙课表」，可选 4×2 今天课表或 2×2 下一节课。数据在打开 App 时同步，点小组件上的「刷新」可立即更新。</p></div></details>
+    <div class="faq-body"><p>长按桌面空白处 → 小组件 → 找到「泥龙课表」：Android 支持 4×2 今天课表与 2×2 下一节课；iPhone 与 iPad（<code>.systemLarge</code> 大号小组件）均已原生支持 WidgetKit，同步显示当日考试红标与倒计时。数据在打开 App 时同步，Android 点小组件「刷新」可立即更新。</p></div></details>
   <details class="faq"><summary>鸿蒙 / 卓易通里没有小组件怎么办？</summary>
     <div class="faq-body"><p>安卓小组件需要桌面宿主，鸿蒙桌面不承载安卓控件，所以在卓易通里装的本 App 挂不出小组件。用「设置 → 数据 → 导出到系统日历（.ics）」把课表导进手机自带日历，再在桌面加一张「日历」服务卡片——一样能一眼看到今天有什么课，而且自带上课提醒。</p></div></details>
   <details class="faq"><summary>课表能分享给别人吗？</summary>
@@ -84,9 +84,9 @@
   <details class="faq"><summary>支持深色模式吗？</summary>
     <div class="faq-body"><p>支持，默认跟随系统。也可以在「设置 → 外观」里固定为浅色或深色。</p></div></details>
 
-  <h2 id="ios">iOS 版本</h2>
-  <details class="faq"><summary>iPhone 现在能装吗？</summary>
-    <div class="faq-body"><p>能。已经在 TestFlight 内测：先在 App Store 装「TestFlight」，再接受邀请（把 Apple ID 邮箱发到 <a href="mailto:wcy77416160@outlook.com">wcy77416160@outlook.com</a>，或点群里发的公开邀请链接），就能装到和安卓同一套界面、同一份数据的 iOS 版。详细步骤见 <a href="/download.html#ios-dl">下载页的 iOS 版本</a>。</p></div></details>
+  <h2 id="ios">iOS / iPad 版本</h2>
+  <details class="faq"><summary>iPhone 和 iPad 现在能装吗？</summary>
+    <div class="faq-body"><p>都能。<code>v0.12.0</code> 已升级为 <strong>Universal 通用包</strong>（TestFlight 内测）：先在 App Store 装「TestFlight」，再接受邀请（把 Apple ID 邮箱发到 <a href="mailto:wcy77416160@outlook.com">wcy77416160@outlook.com</a>，或点群里发的公开邀请链接）。iPhone 保持竖屏锁定，iPad 支持四向旋转、分屏缩放、横屏单行课表与 <code>.systemLarge</code> 大号桌面小组件。详细步骤见 <a href="/download.html#ios-dl">下载页的 iOS 版本</a>。</p></div></details>
   <details class="faq"><summary>什么时候上 App Store？</summary>
     <div class="faq-body"><p>TestFlight 之后还要走正式审核（截图、隐私问卷、App 备案等）。通过后首页的下载按钮会换成 App Store 链接，到时候在商店里搜「泥龙课表」也能装。</p></div></details>
   <details class="faq"><summary>TestFlight 版会不会过期？</summary>
@@ -98,7 +98,7 @@
   <details class="faq"><summary>同步失败怎么办？诊断日志会泄露隐私吗？</summary>
     <div class="faq-body"><p>可以在「设置 → 诊断日志」里查看最近的网络与解析记录，日志会自动脱敏隐去学号、手机号、密码、Cookie 与 ticket，方便截图或分享定位问题；若学校接口临时变动，也可随时切换内置浏览器或截图 OCR 兜底。</p></div></details>
   <details class="faq"><summary>能加 XX 功能吗？</summary>
-    <div class="faq-body"><p>欢迎提。项目在 GitHub 开源，也可以直接发邮件。已经做掉的有 iOS 版、统一认证三模同步、考试安排全链路联动（课表 / 小组件 / 提醒 / .ics）、成绩排名与脱敏诊断日志；还在计划里的有"每天 2 列宽"课表视图与更细粒度的课程重叠排版。</p></div></details>
+    <div class="faq-body"><p>欢迎提。项目在 GitHub 开源，也可以直接发邮件。近期已上线 iPad 通用适配、<code>.systemLarge</code> 大号小组件、统一认证三模同步、考试安排全链路联动（课表 / 小组件 / 提醒 / .ics）、成绩排名、专注待办与全屏护眼桌面时钟，以及本地脱敏诊断日志；还在打磨中的有小屏手机竖向紧凑度优化与更多自定义外观。</p></div></details>
 </main>
 
 <footer>
@@ -121,6 +121,6 @@
   </div>
 </footer>
 
-<script src="/assets/js/main.js?v=20261223" defer></script>
+<script src="/assets/js/main.js?v=20261224" defer></script>
 </body>
 </html>
