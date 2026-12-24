@@ -99,7 +99,7 @@
 ## 快速下载
 
 - **Android（arm64，Android 8.0+）**：前往 [GitHub Releases](https://github.com/GRERAT666708/sicau-pocket/releases/latest) 或 [官网下载页](https://sicau-pocket.com/download.html) 下载最新 APK（当前 `v0.12.0` / `versionCode 61`）。
-- **iOS / iPadOS**：当前通过 **TestFlight** 通用包分发（`0.12.0` build `17`，同时适配 iPhone 与 iPad），正式版正在推进上架审核。
+- **iOS / iPadOS**：前往 **[TestFlight 公开内测](https://testflight.apple.com/join/7mSpTb1f)** 安装通用包（`0.12.0` build `17`，同时适配 iPhone 与 iPad；若微信内打开请切换至 Safari），正式版正在推进上架审核。
 
 ---
 

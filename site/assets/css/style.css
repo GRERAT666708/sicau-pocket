@@ -1186,3 +1186,63 @@ body.lb-lock { overflow: hidden; }
   }
   .verify-label { grid-column: 1 / -1; font-size: 12.5px; }
 }
+
+/* ---------- TestFlight 内测卡片与二维码（download.html） ---------- */
+.ios-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 196px;
+  gap: 24px;
+  align-items: start;
+}
+.ios-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 14px 0 10px;
+}
+.ios-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 13.4px;
+  color: var(--ink-500);
+  margin: 6px 0 14px;
+}
+.ios-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.ios-qr img {
+  width: 168px;
+  height: 168px;
+  border-radius: 8px;
+}
+.ios-qr span {
+  font-size: 12.2px;
+  font-weight: 600;
+  color: #364b43;
+}
+.ios-wx-tip {
+  margin: 10px 0 14px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: var(--green-50);
+  border: 1px solid var(--pill-border);
+  color: var(--ink-700);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+@media (max-width: 680px) {
+  .ios-layout { grid-template-columns: 1fr; }
+  .ios-qr { width: fit-content; }
+}

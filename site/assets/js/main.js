@@ -22,9 +22,11 @@
       h.removeAttribute('data-dl');
       h.innerHTML =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>' +
-        'iOS / iPad 内测（TestFlight）';
+        '安装 iOS / iPad 版';
     }
   }
+  var wxTip = document.getElementById('wx-tip');
+  if (wxTip && /MicroMessenger|QQ\//i.test(ua)) wxTip.hidden = false;
 
   // 安装包换成带版本号的文件名：固定名 latest 容易被浏览器/运营商缓存成旧包
   fetch('/app/version.json', { cache: 'no-store' })

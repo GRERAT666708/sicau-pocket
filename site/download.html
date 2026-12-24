@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://sicau-pocket.com/download.html">
 <meta name="theme-color" content="#176b47">
 <link rel="icon" href="/assets/img/icon.png?v=20261130">
-<link rel="stylesheet" href="/assets/css/style.css?v=20261224b">
+<link rel="stylesheet" href="/assets/css/style.css?v=20261224c">
 </head>
 <body>
 
@@ -56,7 +56,7 @@
         <a class="btn btn-ghost" href="https://github.com/GRERAT666708/sicau-pocket/releases" rel="noopener" target="_blank">历史版本（GitHub）</a>
       </div>
       <p class="status-tip" id="dl-tip" hidden>已开始下载。装好后第一次打开会提示你导入教务课表。</p>
-      <p class="ios-hint" id="ios-hint" hidden>你似乎在用 iPhone / iPad。iOS 版已上 TestFlight 内测，<a href="#ios-dl">往下看怎么装</a>。</p>
+      <p class="ios-hint" id="ios-hint" hidden>你似乎在用 iPhone / iPad。iOS / iPad 版已开放 TestFlight 公开内测，<a href="#ios-dl">点此查看安装步骤与扫码</a>。</p>
       <p class="meta-line" id="android-hint" hidden>检测到你在用 Android，直接点上面的按钮即可。</p>
     </div>
   </div>
@@ -138,16 +138,33 @@
     </div>
   </div>
 
-  <h2 id="ios-dl">iOS 版本（TestFlight 内测）</h2>
+  <h2 id="ios-dl">iOS / iPad 版本（TestFlight 公开内测）</h2>
   <div class="ios-card">
-    <p class="muted">iOS 版和安卓版是同一套代码（Expo + React Native），界面、课表、专注记录完全一致，数据同样只存在手机上。目前通过 TestFlight 分发，正式上架 App Store 需要等审核。</p>
-    <ol class="steps">
-      <li>先装 TestFlight：在 App Store 搜「TestFlight」（Apple 官方出品，免费）并安装。</li>
-      <li>拿到邀请：TestFlight 是邀请制的，把 Apple ID 邮箱发给 <a href="mailto:wcy77416160@outlook.com">wcy77416160@outlook.com</a>，或等群里发的公开邀请链接，点开后选「接受」。</li>
-      <li>装 App：在 TestFlight 里点「泥龙课表」→ 安装，装完直接打开就能用。</li>
-      <li>后续更新：以后有新版本，TestFlight 会推送提醒，点一下就能更新，不用重新找安装包。</li>
-    </ol>
-    <p class="muted mt-l">注意：每个 TestFlight 构建只有 <strong>90 天</strong>有效期，过期后我会重新上传一版，你在 TestFlight 里更新即可；测试期间数据仍保存在本机，卸载才会清空。</p>
+    <div class="ios-layout">
+      <div>
+        <p class="muted"><strong>Universal 通用包</strong>，同时适配 iPhone（竖屏锁定）与 iPad（四向旋转、分屏缩放、横屏双栏与大号小组件），和安卓同一套代码，数据仅存本机。</p>
+        <div class="ios-actions">
+          <a class="btn btn-primary" href="https://testflight.apple.com/join/7mSpTb1f" rel="noopener noreferrer" target="_blank">加入 TestFlight 内测</a>
+          <button type="button" class="btn btn-ghost" data-copy-target="tf-url">复制邀请链接</button>
+        </div>
+        <div class="ios-link-row">
+          <span>直链：</span>
+          <code id="tf-url">https://testflight.apple.com/join/7mSpTb1f</code>
+        </div>
+        <p class="ios-wx-tip" id="wx-tip" hidden>检测到你在微信 / QQ 内打开：请点右上角 <strong>··· → 在 Safari 中打开</strong>，或点上方「复制邀请链接」到系统浏览器粘贴打开。</p>
+        <ol class="steps">
+          <li>先装 TestFlight：在 App Store 搜「TestFlight」（Apple 官方出品，免费）并安装。</li>
+          <li>接受公开邀请：用 Safari 打开 <a href="https://testflight.apple.com/join/7mSpTb1f" rel="noopener noreferrer" target="_blank">testflight.apple.com/join/7mSpTb1f</a>，或用右侧二维码扫码，点「接受」。</li>
+          <li>安装使用：在 TestFlight 里点「泥龙课表」→ 安装，打开即可同步课表、考试与成绩。</li>
+          <li>后续更新：新版本会由 TestFlight 自动推送，点一下即可无缝更新。</li>
+        </ol>
+        <p class="muted mt-l">注意：每个 TestFlight 构建 <strong>90 天</strong>有效，到期前会重新上传更新；若公开名额已满或遇到问题，也可发邮件至 <a href="mailto:wcy77416160@outlook.com">wcy77416160@outlook.com</a>。</p>
+      </div>
+      <div class="ios-qr">
+        <img src="/assets/img/qr-testflight.svg?v=20261224c" width="168" height="168" alt="TestFlight 扫码加入二维码" loading="lazy">
+        <span>iPhone / iPad 相机扫码加入</span>
+      </div>
+    </div>
   </div>
 </main>
 
@@ -171,6 +188,6 @@
   </div>
 </footer>
 
-<script src="/assets/js/main.js?v=20261224b" defer></script>
+<script src="/assets/js/main.js?v=20261224c" defer></script>
 </body>
 </html>
